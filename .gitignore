@@ -1,0 +1,25 @@
+# build output
+target/
+dist/
+node_modules/
+backend/src/main/resources/static/
+*.log
+
+# secrets and local settings – never commit
+.env
+.env.*
+*.local
+*.pem
+*.key
+*.p12
+*.jks
+application-local.yml
+config/local-*.yml
+.claude/settings.local.json
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

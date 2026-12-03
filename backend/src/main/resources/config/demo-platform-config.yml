@@ -1,0 +1,358 @@
+# =====================================================================================================
+#  SYNTHETIC DEMO CONFIGURATION – maps the synthetic "syn_*" collections created by the demo seeder.
+#  Collection names, field paths, statuses, TT codes and ledgers below are SYNTHETIC and are NOT
+#  assumptions about the real C&S database or the approved accounting mapping.
+#  For a real environment copy config/platform-config.template.yml and fill it from discovery output.
+#  No Mastercard / Visa specification rules are provided here (DEP-03 / DEP-04).
+# =====================================================================================================
+label: "SYNTHETIC DEMO CONFIG – not for production"
+businessTimezone: UTC
+
+categories:
+  CS_TRANSACTIONS:
+    collection: syn_cs_transactions
+    businessDateField: txnDate
+    fields:
+      transactionId: txnId
+      transactionDate: txnDate
+      category: category
+      mid: merchant.mid
+      merchantName: merchant.name
+      transactionAmount: amounts.gross
+      netAmount: amounts.net
+      mdr: amounts.mdr
+      gst: amounts.gst
+      currency: currency
+      rrn: rrn
+      arn: arn
+      invoiceNumber: invoiceNo
+      transactionStatus: status.txn
+      schemeStatus: status.scheme
+      settlementStatus: status.settlement
+      paymentReleaseStatus: status.release
+      transactionType: txnType
+      processorName: processor
+      paymentMethod: paymentMethod
+      cardNumber: card.pan
+    expectedTypes:
+      transactionDate: date
+      netAmount: decimal
+  PROCESSOR_TRANSACTIONS:
+    collection: syn_processor_transactions
+    businessDateField: procDate
+    fields:
+      transactionId: procTxnId
+      transactionAmount: amount
+      currency: currency
+      processorName: processor
+  MC_AUTHORIZATION:
+    collection: syn_mc_authorizations
+    businessDateField: procDate
+    fields: &schemeFields
+      transactionId: txnRef
+      rrn: rrn
+      authorizationCode: authCode
+      transactionAmount: amount
+      currency: currency
+      messageType: mti
+      transactionType: type
+      processingDate: procDate
+  MC_CLEARING:
+    collection: syn_mc_clearing
+    businessDateField: procDate
+    fields: *schemeFields
+  VISA_AUTHORIZATION:
+    collection: syn_visa_authorizations
+    businessDateField: procDate
+    fields: *schemeFields
+  VISA_CLEARING:
+    collection: syn_visa_clearing
+    businessDateField: procDate
+    fields: *schemeFields
+  SCHEME_REPORTS:
+    collection: syn_cs_reports
+    businessDateField: genDate
+    fields:
+      fileName: fileName
+      reportType: reportType
+      processorName: processor
+      generationDate: genDate
+      generationTime: genTime
+      fileStatus: status
+      fileFlag: flag
+      fileSize: size
+      recordCount: records
+  INCOMING_FILES:
+    collection: syn_incoming_files
+    businessDateField: day
+    fields: &fileFields
+      fileName: fileName
+      reportType: fileType
+      fileSequence: seq
+      generationDate: day
+      generationTime: receivedAt
+      fileStatus: status
+      fileFlag: flag
+      recordCount: records
+      trailerRecordCount: trailerRecords
+      rejectedCount: rejected
+      downloadStatus: downloadStatus
+      errorMessage: errorMessage
+  OUTGOING_FILES:
+    collection: syn_outgoing_files
+    businessDateField: day
+    fields:
+      fileName: fileName
+      reportType: fileType
+      fileSequence: seq
+      generationDate: day
+      generationTime: receivedAt
+      fileStatus: status
+      fileFlag: flag
+      recordCount: records
+      trailerRecordCount: trailerRecords
+      rejectedCount: rejected
+      downloadStatus: downloadStatus
+      errorMessage: errorMessage
+      controlAmount: controlAmount
+  OUTGOING_FILE_RECORDS:
+    collection: syn_outgoing_file_records
+    businessDateField: day
+    fields:
+      rrn: rrn
+      transactionId: txnRef
+      transactionAmount: amount
+      currency: currency
+      fileName: file
+  JOURNAL_VOUCHERS:
+    collection: syn_journal_vouchers
+    businessDateField: jvDate
+    fields:
+      jvName: jvName
+      fileName: file
+      jvDate: jvDate
+      scheme: scheme
+      jvStatus: status
+      fileFlag: flag
+  UPI_SUMMARY_BDF:
+    collection: syn_upi_bdf
+    businessDateField: fileDate
+    businessDateFormat: yyyy-MM-dd
+    fields:
+      fileName: fileName
+      msrFileName: msrFile
+      fileDate: fileDate
+      processedAt: processedAt
+      bdfGenerated: bdfGenerated
+  LEDGER_BALANCES:
+    collection: syn_ledger_balances
+    businessDateField: balDate
+    fields:
+      ledgerName: ledger
+      openingBalance: opening
+      openingSide: openingSide
+      closingBalance: closing
+      closingSide: closingSide
+  ACCOUNTING_ENTRIES:
+    collection: syn_accounting_entries
+    businessDateField: postingDate
+    fields:
+      transactionId: txnRef
+      ttCode: ttCode
+      debitLedger: drLedger
+      creditLedger: crLedger
+      debitAmount: drAmount
+      creditAmount: crAmount
+      accountingStatus: status
+      accountingDate: postingDate
+      accountingReference: ref
+      description: desc
+  MERCHANT_SETTLEMENT:
+    collection: syn_merchant_settlements
+    businessDateField: settleDate
+    fields:
+      transactionId: txnRef
+      settlementAmount: settleAmount
+      currency: currency
+      settlementDate: settleDate
+      settlementStatus: status
+
+transactionRules:
+  sourceCategory: CS_TRANSACTIONS
+  rrnRules:
+    "Cards": { required: true, pattern: "\\d{12}" }
+    "Cross Border": { required: true, pattern: "\\d{12}" }
+    "UPI": { required: true, pattern: "\\d{12}" }
+    "*": { required: false }
+  arnRules:
+    "Cards": { required: false, pattern: "\\d{23}" }
+    "Cross Border": { required: false, pattern: "\\d{23}" }
+    "*": { required: false }
+  midPattern: "SYNM\\d{6}"
+  netAmountDeductionFields: [mdr, gst]
+  processors: [PayU, SmartPay, Airtel]
+  validValues:
+    transactionType: [COMPLETION, REFUND, FEE, HOLD]
+    transactionStatus: [SUCCESS, FAILED, PENDING]
+    schemeStatus: [ACCEPTED, DECLINED, NA]
+    settlementStatus: [SETTLED, UNSETTLED]
+    paymentReleaseStatus: [RELEASED, HELD, NOT_RELEASED]
+  duplicateKey: [transactionId]
+  statusClassification:
+    success: [SUCCESS]
+    failed: [FAILED]
+    pending: [PENDING]
+    settled: [SETTLED]
+  holdRules:
+    holdCategories: [Hold]
+    forbiddenSettlementStatuses: [SETTLED]
+    forbiddenPaymentReleaseStatuses: [RELEASED]
+
+accounting:
+  transactionCategory: CS_TRANSACTIONS
+  entryCategory: ACCOUNTING_ENTRIES
+  eligibleTransactionStatuses: [SUCCESS]
+  successAccountingStatuses: [POSTED]
+  ledgerBalanceCategory: LEDGER_BALANCES
+  descriptionField: description
+
+ttCodeMaster:
+  - { ttCode: SYN-TT01, transactionType: COMPLETION, debitLedger: "SYN Merchant Acquiring", creditLedger: "SYN Merchant Payable", amountBasis: transactionAmount, source: "SYNTHETIC demo master v0" }
+  - { ttCode: SYN-TT02, transactionType: REFUND, debitLedger: "SYN Merchant Payable", creditLedger: "SYN Merchant Acquiring", amountBasis: transactionAmount, source: "SYNTHETIC demo master v0" }
+  - { ttCode: SYN-TT03, transactionType: FEE, debitLedger: "SYN Merchant Payable", creditLedger: "SYN Fee Income", amountBasis: transactionAmount, source: "SYNTHETIC demo master v0" }
+  - { ttCode: SYN-TT04, transactionType: HOLD, debitLedger: "SYN Merchant Payable", creditLedger: "SYN Merchant Hold Reserve", amountBasis: transactionAmount, source: "SYNTHETIC demo master v0" }
+
+reportInventory:
+  category: SCHEME_REPORTS
+  processedStatuses: [PROCESSED]
+  failedStatuses: [FAILED]
+  validFlags: [A]
+  expected:
+    - { id: R-SET-PAYU, name: "Settlement report – PayU", reportType: SETTLEMENT, processor: PayU, fileNamePattern: "SYN_SETTLEMENT_PAYU_{yyyyMMdd}.*\\.csv", cutoffTime: "09:00", generatedOnDayOffset: 1 }
+    - { id: R-SET-SMARTPAY, name: "Settlement report – SmartPay", reportType: SETTLEMENT, processor: SmartPay, fileNamePattern: "SYN_SETTLEMENT_SMARTPAY_{yyyyMMdd}.*\\.csv", cutoffTime: "09:00", generatedOnDayOffset: 1 }
+    - { id: R-SET-AIRTEL, name: "Settlement report – Airtel", reportType: SETTLEMENT, processor: Airtel, fileNamePattern: "SYN_SETTLEMENT_AIRTEL_{yyyyMMdd}.*\\.csv", cutoffTime: "09:00", generatedOnDayOffset: 1 }
+    - { id: R-MIS, name: "Daily MIS report", reportType: MIS, fileNamePattern: "SYN_MIS_DAILY_{yyyyMMdd}\\.csv", cutoffTime: "08:00", generatedOnDayOffset: 1 }
+    - { id: R-CB, name: "Chargeback report", reportType: CHARGEBACK, fileNamePattern: "SYN_CHARGEBACK_{yyyyMMdd}\\.csv", cutoffTime: "10:00", generatedOnDayOffset: 1 }
+    - { id: R-GST, name: "GST report", reportType: GST, fileNamePattern: "SYN_GST_{yyyyMMdd}\\.csv", cutoffTime: "10:00", generatedOnDayOffset: 1 }
+    - { id: R-MC-OUT-SUM, name: "MC outgoing summary (runs several times a day)", reportType: SCHEME_SUMMARY, fileNamePattern: "SYN_MC_OUTGOING_SUMMARY_\\d{8}_\\d{4}\\.csv", cutoffTime: "23:00", generatedOnDayOffset: 1, allowRegeneration: true }
+    - { id: R-VISA-OUT-SUM, name: "Visa outgoing summary (runs several times a day)", reportType: SCHEME_SUMMARY, fileNamePattern: "SYN_VISA_OUTGOING_SUMMARY_\\d{8}_\\d{4}\\.csv", cutoffTime: "23:00", generatedOnDayOffset: 1, allowRegeneration: true }
+  # file name carries ddMMyyyy_HHmm of the generation (as in the C&S Reports screen)
+  fileNameTimestamp: { regex: "_(\\d{8}_\\d{4})\\.csv$", format: "ddMMyyyy_HHmm", toleranceMinutes: 1 }
+
+incomingFileInventory:
+  category: INCOMING_FILES
+  processedStatuses: [PROCESSED]
+  failedStatuses: [FAILED, REJECTED]
+  downloadedStatuses: [DOWNLOADED]
+  validFlags: [A]
+  expected:
+    - { id: IN-MC, name: "Mastercard incoming (synthetic)", reportType: MC_IN, fileNamePattern: "SYN_MC_IN_{yyyyMMdd}_\\d+\\.dat", cutoffTime: "06:00", generatedOnDayOffset: 1 }
+    - { id: IN-VISA, name: "Visa incoming (synthetic)", reportType: VISA_IN, fileNamePattern: "SYN_VISA_IN_{yyyyMMdd}_\\d+\\.dat", cutoffTime: "06:00", generatedOnDayOffset: 1 }
+    - { id: IN-UPI, name: "UPI incoming (synthetic)", reportType: UPI_IN, fileNamePattern: "SYN_UPI_IN_{yyyyMMdd}_\\d+\\.dat", cutoffTime: "06:00", generatedOnDayOffset: 1 }
+    - { id: IN-UPI-MSR, name: "UPI MSR file (synthetic name)", reportType: UPI_MSR, fileNamePattern: "SYN_UPI_MSR_{yyyyMMdd}\\.csv", cutoffTime: "07:00", generatedOnDayOffset: 1 }
+
+outgoingFileInventory:
+  category: OUTGOING_FILES
+  processedStatuses: [PROCESSED, OUTGOINGFILE_GENERATED_SUCCESSFULLY]
+  failedStatuses: [FAILED, REJECTED]
+  downloadedStatuses: [DOWNLOADED]
+  validFlags: [A, OUTGOING_MC, OUTGOING_VISA]
+  # Scheme Files screen: <yyDDDHH_mm>CARDINT<scheme>_<seq>.<ext>; MC runs produce .ipm + .blk together
+  fileNameTimestamp: { regex: "^SYN_(\\d{7}_\\d{2})CARDINT", format: "yyDDDHH_mm", toleranceMinutes: 1 }
+  fileNameSequenceRegex: "CARDINT(?:MASTER|VISA)_(\\d+)\\."
+  flagNameTokens: { A: "_OUT_", OUTGOING_MC: "MASTER", OUTGOING_VISA: "VISA" }
+  companionExtensions: [[".ipm", ".blk"]]
+  expected:
+    - { id: OUT-MC-IPM, name: "MC outgoing clearing file (.ipm)", fileNamePattern: "SYN_\\d{7}_\\d{2}CARDINTMASTER_\\d+\\.ipm", cutoffTime: "23:00", generatedOnDayOffset: 1, allowRegeneration: true }
+    - { id: OUT-MC-BLK, name: "MC outgoing block file (.blk)", fileNamePattern: "SYN_\\d{7}_\\d{2}CARDINTMASTER_\\d+\\.blk", cutoffTime: "23:00", generatedOnDayOffset: 1, allowRegeneration: true }
+    - { id: OUT-VISA-TXT, name: "Visa outgoing file (.txt)", fileNamePattern: "SYN_\\d{7}_\\d{2}CARDINTVISA_\\d+\\.txt", cutoffTime: "23:00", generatedOnDayOffset: 1, allowRegeneration: true }
+    - { id: OUT-MC, name: "Mastercard outgoing (synthetic)", reportType: MC_OUT, fileNamePattern: "SYN_MC_OUT_{yyyyMMdd}_\\d+\\.dat", cutoffTime: "06:00", generatedOnDayOffset: 1 }
+    - { id: OUT-VISA, name: "Visa outgoing (synthetic)", reportType: VISA_OUT, fileNamePattern: "SYN_VISA_OUT_{yyyyMMdd}_\\d+\\.dat", cutoffTime: "06:00", generatedOnDayOffset: 1 }
+    - { id: OUT-SET, name: "Settlement outgoing (synthetic)", reportType: SETTLEMENT_OUT, fileNamePattern: "SYN_SETTLEMENT_OUT_{yyyyMMdd}_\\d+\\.dat", cutoffTime: "08:00", generatedOnDayOffset: 1 }
+
+journalVoucher:
+  category: JOURNAL_VOUCHERS
+  dayOffset: 1
+  completedStatuses: [Completed]
+  notTriggeredJvNames: ["JV NOT YET TRIGGERED"]
+  flagNameTokens: { INTERNATIONAL: "_INTL_", DOMESTIC: "_DOM_" }
+  schemeNameTokens: { MC: "_MC_", VISA: "_VC_" }
+  sourceFileCategory: INCOMING_FILES
+  sourceDayOffset: 1
+  sourceFileNamePattern: "SYN_(MC|VISA)_IN_.*"
+
+upiSummaryBdf:
+  category: UPI_SUMMARY_BDF
+  dayOffset: 1
+  fileNameDateRegex: "_(\\d{1,2}-[A-Za-z]+-\\d{4})_"
+  fileNameDateFormats: [d-MMMM-yyyy, d-MMM-yyyy]
+  sourceFileCategory: INCOMING_FILES
+  sourceDayOffset: 1
+  sourceFileNamePattern: "SYN_UPI_MSR_.*"
+  linkField: msrFileName
+
+outgoingFileData:
+  recordCategory: OUTGOING_FILE_RECORDS
+  recordDayOffset: 1
+  fileCategory: OUTGOING_FILES
+  fileDayOffset: 1
+  fileNamePattern: ".*\\.ipm"
+  fileRecordCountField: recordCount
+  fileAmountField: controlAmount
+
+reconciliationPairs:
+  - name: "MC Authorization vs Outgoing IPM records"
+    module: OUTGOING_FILE_DATA
+    description: "SYNTHETIC keys (RRN): every authorised MC transaction must be written once, with the same amount, into the next day's outgoing file"
+    left: { category: MC_AUTHORIZATION, label: "Authorization", keyFields: [rrn], amountField: transactionAmount, currencyField: currency, filter: { transactionType: [AUTH] } }
+    right: { category: OUTGOING_FILE_RECORDS, label: "Outgoing file", keyFields: [rrn], amountField: transactionAmount, currencyField: currency }
+    rightDateOffsetFromDays: 1
+    rightDateOffsetToDays: 1
+  - name: "C&S vs Processor"
+    module: RECONCILIATION
+    description: "Successful C&S transactions vs processor transaction records (synthetic keys)"
+    left: { category: CS_TRANSACTIONS, label: "C&S", keyFields: [transactionId], amountField: transactionAmount, currencyField: currency, filter: { transactionStatus: [SUCCESS] } }
+    right: { category: PROCESSOR_TRANSACTIONS, label: "Processor", keyFields: [transactionId], amountField: transactionAmount, currencyField: currency }
+  - name: "Mastercard Auth vs Clearing"
+    module: AUTH_CLEARING
+    description: "SYNTHETIC keys (RRN). Real matching keys must come from the Mastercard specification (DEP-03)."
+    left: { category: MC_AUTHORIZATION, label: "Authorization", keyFields: [rrn], amountField: transactionAmount, currencyField: currency, typeField: transactionType, dateField: processingDate }
+    right: { category: MC_CLEARING, label: "Clearing", keyFields: [rrn], amountField: transactionAmount, currencyField: currency, typeField: transactionType, dateField: processingDate }
+    rightDateOffsetFromDays: 0
+    rightDateOffsetToDays: 1
+    lifecycle: { reversalTypeValues: [REVERSAL], refundTypeValues: [REFUND], partialAllowed: true, lateAfterDays: 3 }
+  - name: "Visa Auth vs Clearing"
+    module: AUTH_CLEARING
+    description: "SYNTHETIC keys (RRN). Real matching keys must come from the Visa specification (DEP-04)."
+    left: { category: VISA_AUTHORIZATION, label: "Authorization", keyFields: [rrn], amountField: transactionAmount, currencyField: currency, typeField: transactionType, dateField: processingDate }
+    right: { category: VISA_CLEARING, label: "Clearing", keyFields: [rrn], amountField: transactionAmount, currencyField: currency, typeField: transactionType, dateField: processingDate }
+    rightDateOffsetFromDays: 0
+    rightDateOffsetToDays: 1
+    lifecycle: { reversalTypeValues: [REVERSAL], refundTypeValues: [REFUND], partialAllowed: true, lateAfterDays: 3 }
+  - name: "C&S vs Merchant Settlement"
+    module: SETTLEMENT
+    description: "Net amount of settleable C&S transactions vs merchant settlement records (T+1)"
+    left: { category: CS_TRANSACTIONS, label: "C&S", keyFields: [transactionId], amountField: netAmount, currencyField: currency, filter: { transactionStatus: [SUCCESS], category: [UPI, Netbanking, BNPL, EMI, Wallets] } }
+    right: { category: MERCHANT_SETTLEMENT, label: "Settlement", keyFields: [transactionId], amountField: settlementAmount, currencyField: currency }
+    rightDateOffsetFromDays: 1
+    rightDateOffsetToDays: 1
+
+scheme:
+  specsDirectory: ""
+  categoriesByScheme:
+    MASTERCARD: [MC_AUTHORIZATION, MC_CLEARING]
+    VISA: [VISA_AUTHORIZATION, VISA_CLEARING]
+
+lifecycle:
+  lookupField: transactionId
+  stageCategories:
+    AUTHORIZATION: [MC_AUTHORIZATION, VISA_AUTHORIZATION]
+    CLEARING: [MC_CLEARING, VISA_CLEARING]
+    RECONCILIATION: [PROCESSOR_TRANSACTIONS]
+    ACCOUNTING: [ACCOUNTING_ENTRIES]
+    SETTLEMENT: [MERCHANT_SETTLEMENT]
+  skipDownstreamForStatusClasses: [FAILED, PENDING]
+  stageAppliesToCategories:
+    AUTHORIZATION: [Cards, Cross Border]
+    CLEARING: [Cards, Cross Border]
+    SETTLEMENT: [UPI, Netbanking, BNPL, EMI, Wallets]

@@ -1,0 +1,6 @@
+# Default profile: real environment. Application database (executions, exceptions, audit) – read/write,
+# separate from the C&S source database.
+spring:
+  data:
+    mongodb:
+      uri: ${APP_MONGODB_URI:mongodb://localhost:27017/cs_validation_app}

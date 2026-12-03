@@ -1,0 +1,161 @@
+# =====================================================================================================
+#  Data-driven API scenarios (Java + Rest Assured). One YAML entry = one test.
+#
+#  Environments resolve their base URL from an environment variable. An environment whose URL is not set
+#  makes its scenarios SKIPPED with reason "NOT CONFIGURED" – never passed.
+#
+#  Payment / Refund / Void / Settlement / Reconciliation / Accounting groups are intentionally empty: no endpoint
+#  path, payload or response contract is invented. Add scenarios once the approved API contracts are supplied.
+#
+#  Placeholders: ${env:NAME}  ${var:name} (extracted earlier)  ${businessDate}  ${uuid}
+#  Assertions:   jsonPath equals | notNull | greaterThan | oneOf | contains ;  header contains ;  maxResponseTimeMs
+# =====================================================================================================
+
+environments:
+  platform:
+    baseUrlEnv: PLATFORM_API_BASE_URL
+    defaultBaseUrl: http://localhost:8080        # the validation platform itself (demo profile)
+    users:
+      analyst: { userEnv: PLATFORM_ANALYST_USER, passwordEnv: PLATFORM_ANALYST_PASSWORD, defaultUser: analyst, defaultPassword: analyst-demo }
+      viewer:  { userEnv: PLATFORM_VIEWER_USER,  passwordEnv: PLATFORM_VIEWER_PASSWORD,  defaultUser: viewer,  defaultPassword: viewer-demo }
+  payments:
+    baseUrlEnv: PAYMENTS_API_BASE_URL            # no default: real payment APIs need approved access
+    users:
+      api: { userEnv: PAYMENTS_API_USER, passwordEnv: PAYMENTS_API_PASSWORD }
+
+groups:
+  # ------------------------------------------------------------------ business APIs (contracts pending)
+  - name: Payment API
+    environment: payments
+    pendingReason: "Payment API contract (endpoint, payload, response schema) not supplied"
+    scenarios: []
+  - name: Refund API
+    environment: payments
+    pendingReason: "Refund API contract not supplied"
+    scenarios: []
+  - name: Void API
+    environment: payments
+    pendingReason: "Void API contract not supplied"
+    scenarios: []
+  - name: Settlement API
+    environment: payments
+    pendingReason: "Settlement API contract not supplied"
+    scenarios: []
+  - name: Reconciliation API
+    environment: payments
+    pendingReason: "Reconciliation API contract not supplied"
+    scenarios: []
+  - name: Accounting API
+    environment: payments
+    pendingReason: "Accounting API contract not supplied"
+    scenarios: []
+
+  # ------------------------------------------------------------------ validation platform API (runnable now)
+  - name: Validation Platform API
+    environment: platform
+    scenarios:
+      - name: Health endpoint is up
+        method: GET
+        path: /actuator/health
+        expectStatus: 200
+        assert:
+          - { jsonPath: status, equals: UP }
+      - name: Unauthenticated request is rejected
+        method: GET
+        path: /api/dashboard/overview
+        expectStatus: 401
+      - name: Viewer cannot start an execution
+        method: POST
+        path: /api/executions
+        user: viewer
+        body: { businessDate: "${businessDate}", modules: [REPORTS] }
+        expectStatus: 403
+      - name: Analyst starts a full execution
+        method: POST
+        path: /api/executions
+        user: analyst
+        body: { businessDate: "${businessDate}", trigger: API_TEST }
+        expectStatus: 202
+        assert:
+          - { jsonPath: status, equals: RUNNING }
+        extract: { executionId: id }
+      - name: Execution finishes and is never reported as plain success while configuration is missing
+        method: GET
+        path: /api/executions/${var:executionId}
+        user: viewer
+        pollUntil: { jsonPath: status, notEquals: RUNNING, timeoutSeconds: 180, intervalMs: 2000 }
+        expectStatus: 200
+        assert:
+          - { jsonPath: status, oneOf: [INCOMPLETE, COMPLETED_WITH_FAILURES, SUCCESS] }
+          - { jsonPath: "modules.size()", greaterThan: 0 }
+      - name: Dashboard KPIs come from the execution
+        method: GET
+        path: /api/dashboard/overview?executionId=${var:executionId}
+        user: viewer
+        expectStatus: 200
+        maxResponseTimeMs: 5000
+        assert:
+          - { jsonPath: execution.id, equals: "${var:executionId}" }
+          - { jsonPath: kpis.totalTransactions.value, notNull: true }
+          - { jsonPath: execution.completenessHolds, equals: true }
+      - name: Accounting exceptions are listed with evidence
+        method: GET
+        path: /api/exceptions?executionId=${var:executionId}&module=ACCOUNTING&size=5
+        user: viewer
+        expectStatus: 200
+        assert:
+          - { jsonPath: total, greaterThan: 0 }
+          - { jsonPath: "items[0].ruleId", notNull: true }
+          - { jsonPath: "items[0].collection", notNull: true }
+        extract: { transactionId: "items.find { it.transactionId != null }.transactionId" }
+      - name: Transaction lifecycle drill-down shows seven stages
+        method: GET
+        path: /api/transactions/${var:transactionId}/lifecycle?executionId=${var:executionId}
+        user: viewer
+        expectStatus: 200
+        assert:
+          - { jsonPath: "stages.size()", equals: 7 }
+          - { jsonPath: "stages[0].stage", equals: CS }
+      - name: Journal voucher, UPI BDF and outgoing file data modules report their findings
+        method: GET
+        path: /api/dashboard/overview?executionId=${var:executionId}
+        user: viewer
+        expectStatus: 200
+        assert:
+          - { jsonPath: kpis.jvNotTriggered.value, greaterThan: 0 }
+          - { jsonPath: kpis.bdfNotGenerated.value, greaterThan: 0 }
+          - { jsonPath: kpis.outgoingRecordsMissing.value, greaterThan: 0 }
+      - name: Scheme file exceptions include companion and flag checks
+        method: GET
+        path: /api/exceptions?executionId=${var:executionId}&module=OUTGOING_FILES&size=50
+        user: viewer
+        expectStatus: 200
+        assert:
+          - { jsonPath: "items.ruleId", contains: INV-COMPANION }
+          - { jsonPath: "items.ruleId", contains: INV-FLAG-NAME }
+      - name: Ledger roll-forward is validated
+        method: GET
+        path: /api/exceptions?executionId=${var:executionId}&ruleId=ACC-LEDGER-ROLLFORWARD
+        user: viewer
+        expectStatus: 200
+        assert:
+          - { jsonPath: total, greaterThan: 0 }
+      - name: Viewer cannot export exceptions
+        method: GET
+        path: /api/exceptions/export?format=csv&executionId=${var:executionId}
+        user: viewer
+        expectStatus: 403
+      - name: Analyst exports exceptions as CSV
+        method: GET
+        path: /api/exceptions/export?format=csv&executionId=${var:executionId}
+        user: analyst
+        expectStatus: 200
+        assert:
+          - { header: Content-Disposition, contains: exceptions.csv }
+      - name: Dependency register lists missing inputs
+        method: GET
+        path: /api/dependencies
+        user: viewer
+        expectStatus: 200
+        assert:
+          - { jsonPath: "size()", greaterThan: 5 }

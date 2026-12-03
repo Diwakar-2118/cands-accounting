@@ -1,0 +1,33 @@
+# DEMO PROFILE – embedded MongoDB with SYNTHETIC data only. Never use for real data.
+# Start with:  mvn -Pdemo spring-boot:run -Dspring-boot.run.profiles=demo
+de:
+  flapdoodle:
+    mongodb:
+      embedded:
+        version: 7.0.14
+
+spring:
+  data:
+    mongodb:
+      database: cs_validation_app_demo
+
+platform:
+  config-file: classpath:config/demo-platform-config.yml
+  demo:
+    business-date: ${DEMO_BUSINESS_DATE:}
+  source:
+    use-application-client: true
+    database: synthetic_cs_demo
+    batch-size: 100   # small pages so keyset pagination is exercised
+  security:
+    users:
+      # Demo-only credentials for the synthetic environment. {noop} is refused outside the demo profile.
+      - username: admin
+        password: "{noop}admin-demo"
+        roles: [ADMIN, QA_ANALYST, VIEWER]
+      - username: analyst
+        password: "{noop}analyst-demo"
+        roles: [QA_ANALYST, VIEWER]
+      - username: viewer
+        password: "{noop}viewer-demo"
+        roles: [VIEWER]

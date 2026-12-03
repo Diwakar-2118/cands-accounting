@@ -1,0 +1,136 @@
+# =====================================================================================================================
+#  C&S platform configuration TEMPLATE for the real environment. Point PLATFORM_CONFIG_FILE at a filled-in copy.
+#
+#  What is filled in here comes ONLY from the C&S portal screenshots supplied for this project (Reports, Scheme Files,
+#  Journal Voucher, UPI Summary BDF, Accounting Entry). Screens show DISPLAY LABELS: the values stored in MongoDB may
+#  differ. Every item marked "CONFIRM" must be checked against the database (GET /api/discovery samples real values)
+#  before the configuration is used. Collection and field names are intentionally left as <TBD>; this platform never
+#  guesses them. A category whose collection is <TBD> is treated as not mapped (DEP-02) and its module reports
+#  INCOMPLETE, never success.
+#
+#  Leaving a key out is always safe: the rule reports NOT_CONFIGURED instead of passing.
+# =====================================================================================================================
+
+label: "C&S – <environment name>"
+businessTimezone: Asia/Kolkata            # CONFIRM: the screens show local dates/times
+
+categories:
+  # Scheme Files screen (Transactions → Scheme Files). Columns: Generation Date, File Name, File Status, File Flag, File Time
+  SCHEME_FILES_OUTGOING:
+    collection: <TBD>
+    businessDateField: <TBD>                # field behind "Generation Date"
+    baseFilter: {}                          # CONFIRM: e.g. restrict to outgoing flags if incoming/outgoing share a collection
+    fields:
+      fileName: <TBD>
+      fileStatus: <TBD>
+      fileFlag: <TBD>
+      generationDate: <TBD>
+      generationTime: <TBD>                 # "File Time" shown as HH_mm
+      recordCount: <TBD>                    # optional – needed for outgoing control totals
+  SCHEME_FILES_INCOMING:
+    collection: <TBD>
+    businessDateField: <TBD>
+    fields: { fileName: <TBD>, fileStatus: <TBD>, fileFlag: <TBD>, generationDate: <TBD>, generationTime: <TBD> }
+  CS_REPORTS:                               # Transactions → Reports
+    collection: <TBD>
+    businessDateField: <TBD>
+    fields: { fileName: <TBD>, fileStatus: <TBD>, fileFlag: <TBD>, generationDate: <TBD>, generationTime: <TBD> }
+  OUTGOING_FILE_RECORDS:                    # records written into outgoing .ipm / Visa .txt files (if stored)
+    collection: <TBD>
+    businessDateField: <TBD>
+    fields: { fileName: <TBD>, rrn: <TBD>, transactionAmount: <TBD>, currency: <TBD> }
+  JOURNAL_VOUCHERS:                         # Utilities → Journal Voucher. Columns: JV Name, File Name, Date, Scheme, Status, File Flag
+    collection: <TBD>
+    businessDateField: <TBD>
+    fields: { jvName: <TBD>, fileName: <TBD>, jvDate: <TBD>, scheme: <TBD>, jvStatus: <TBD>, fileFlag: <TBD> }
+  UPI_SUMMARY_BDF:                          # Utilities → UPI Summary BDF. Columns: File Name, File Date, Processed Date Time, BDF Generated
+    collection: <TBD>
+    businessDateField: <TBD>
+    businessDateFormat: yyyy-MM-dd          # CONFIRM: "File Date" is displayed as 2026-10-27
+    fields: { fileName: <TBD>, fileDate: <TBD>, processedAt: <TBD>, bdfGenerated: <TBD> }
+  LEDGER_BALANCES:                          # Accounting → Accounting-Entry: Opening Balance / Balance per ledger per day
+    collection: <TBD>
+    businessDateField: <TBD>
+    fields: { ledgerName: <TBD>, openingBalance: <TBD>, openingSide: <TBD>, closingBalance: <TBD>, closingSide: <TBD> }
+
+# ---------------------------------------------------------------------------------------------------------------- reports
+reportInventory:
+  category: CS_REPORTS
+  processedStatuses: ["Successfully Processed"]     # CONFIRM stored value (screen label)
+  validFlags: [REPORTS]                              # CONFIRM
+  generationTimeFormat: HH_mm                        # CONFIRM: File Time shown as 16_13
+  # File names on the screen end with <ddMMyyyy>_<HHmm>[ss] e.g. MC_OUTGOING_SUMMARY_03122026_1613...
+  fileNameTimestamp: { regex: "_(\\d{8}_\\d{4})", format: "ddMMyyyy_HHmm", toleranceMinutes: 1 }   # CONFIRM
+  expected:
+    # Report families seen on the screen. CONFIRM schedule (days) and cut-off times – without cutoffTime the
+    # delay check reports NOT_CONFIGURED. allowRegeneration: the screen shows several runs per day (09_37, 15_12, 16_13).
+    - { id: MC-OUT-SUMMARY,  name: "MC outgoing summary",  fileNamePattern: "MC_OUTGOING_SUMMARY_{ddMMyyyy}_.*",  allowRegeneration: true }
+    - { id: MC-OUT-DETAIL,   name: "MC outgoing detail",   fileNamePattern: "MC_OUTGOING_DETAIL_{ddMMyyyy}_.*",   allowRegeneration: true }
+    - { id: VISA-OUT-SUMMARY, name: "Visa outgoing summary", fileNamePattern: "VISA_OUTGOING_SUMMARY_{ddMMyyyy}_.*", allowRegeneration: true }
+    - { id: VISA-OUT-DETAIL, name: "Visa outgoing detail", fileNamePattern: "VISA_OUTGOING_DETAIL_{ddMMyyyy}_.*", allowRegeneration: true }
+    - { id: MERCHANT-PAYMENT-DUE, name: "Merchant payment due", fileNamePattern: "MERCHANT_PAYMENT_DUE_{ddMMyyyy}_.*" }
+    - { id: MERCHANT-SETTLEMENT-SUMMARY, name: "Merchant settlement summary", fileNamePattern: "MerchantSettlementSummary_{ddMMyyyy}_.*" }
+    - { id: MERCHANT-SETTLEMENT, name: "Merchant settlement", fileNamePattern: "MerchantSettlement_{ddMMyyyy}_.*" }
+    - { id: MERCHANT-PAYMENT-HOLD, name: "Merchant payment hold", fileNamePattern: "MERCHANT_PAYMENT_HOLD_{ddMMyyyy}_.*" }
+    - { id: MERCHANT-PAYMENT-HOLD-RELEASE, name: "Merchant payment hold release", fileNamePattern: "MERCHANT_PAYMENT_HOLD_RELEASE_{ddMMyyyy}_.*" }
+    - { id: TAX-BREAKUP, name: "Tax breakup", fileNamePattern: "TAX_BREAKUP_{ddMMyyyy}_.*" }
+    - { id: ACQ-X-CNS-RECON, name: "Acquirer x C&S recon", fileNamePattern: "AcqXCnSRecon_{ddMMyyyy}_.*" }
+    - { id: INTERCHANGE-COST, name: "Interchange cost", fileNamePattern: ".*_INTERCHANGE_COST_.*" }   # CONFIRM full name
+
+# ---------------------------------------------------------------------------------------------------------- scheme files
+outgoingFileInventory:
+  category: SCHEME_FILES_OUTGOING
+  processedStatuses: [OUTGOINGFILE_GENERATED_SUCCESSFULLY]   # CONFIRM stored value
+  validFlags: [OUTGOING_MC, OUTGOING_VISA]                    # CONFIRM
+  generationTimeFormat: HH_mm
+  # 2633716_13CARDINTMASTER_03.ipm → 26 = year, 337 = day of year, 16_13 = time; matches File Time within a minute
+  fileNameTimestamp: { regex: "^(\\d{7}_\\d{2})", format: "yyDDDHH_mm", toleranceMinutes: 1 }
+  fileNameSequenceRegex: "CARDINT(?:MASTER|VISA)_(\\d+)\\."
+  flagNameTokens: { OUTGOING_MC: MASTER, OUTGOING_VISA: VISA }
+  companionExtensions: [[".ipm", ".blk"]]                     # MC runs produce .ipm and .blk with the same base name
+  expected:
+    # CONFIRM cut-off times and the number of runs per day
+    - { id: MC-IPM,  name: "MC outgoing clearing (.ipm)", fileNamePattern: "\\d{7}_\\d{2}CARDINTMASTER_\\d+\\.ipm", allowRegeneration: true }
+    - { id: MC-BLK,  name: "MC outgoing block (.blk)",    fileNamePattern: "\\d{7}_\\d{2}CARDINTMASTER_\\d+\\.blk", allowRegeneration: true }
+    - { id: VISA-TXT, name: "Visa outgoing (.txt)",       fileNamePattern: "\\d{7}_\\d{2}CARDINTVISA_\\d+\\.txt",   allowRegeneration: true }
+
+incomingFileInventory:
+  category: SCHEME_FILES_INCOMING
+  processedStatuses: [INCOMINGFILE_PROCESSED_SUCCESSFULLY]   # CONFIRM
+  validFlags: [INCOMING_MC, INCOMING_VISA]                    # CONFIRM (only INCOMING_MC seen on screen)
+  generationTimeFormat: HH_mm
+  expected: []                                                 # CONFIRM: expected incoming files per day (DEP-07)
+
+outgoingFileData:
+  recordCategory: OUTGOING_FILE_RECORDS
+  fileCategory: SCHEME_FILES_OUTGOING
+  fileNamePattern: ".*\\.(ipm|txt)"
+  fileRecordCountField: recordCount
+  # fileAmountField: <logical field with the file control amount, if stored>
+
+# ----------------------------------------------------------------------------------------------------- C&S utilities
+journalVoucher:
+  category: JOURNAL_VOUCHERS
+  completedStatuses: [Completed]                     # CONFIRM stored value
+  notTriggeredJvNames: ["JV NOT YET TRIGGERED"]       # CONFIRM: may be stored as null / empty instead
+  flagNameTokens: { INTERNATIONAL: "_INTL_", DOMESTIC: "_DOM_" }     # from JV names such as TC_JV_MC_INTL_190625.csv
+  schemeNameTokens: { MC: "_MC_", VISA: "_VC_" }                     # TC_JV_VC_INTL_161026.csv for VISA
+  sourceFileCategory: SCHEME_FILES_INCOMING          # every processed incoming scheme file needs a JV – CONFIRM
+  sourceFileNamePattern: "TN70_.*|.*IncomingFileGeneration.*"        # CONFIRM
+
+upiSummaryBdf:
+  category: UPI_SUMMARY_BDF
+  # 560552-Merchant_Payout_Report_3201_STID_8401_27-October-2026_10.27 1.csv / ..._23-Jun-2026_11.06_MANDATE 2.csv
+  fileNameDateRegex: "_(\\d{1,2}-[A-Za-z]+-\\d{4})_"
+  fileNameDateFormats: [d-MMMM-yyyy, d-MMM-yyyy]
+  # sourceFileCategory: <category of UPI MSR / payout files> – CONFIRM how a BDF row links to its source file
+
+# --------------------------------------------------------------------------------------------------------- accounting
+accounting:
+  ledgerBalanceCategory: LEDGER_BALANCES
+  descriptionField: description     # the statement "Description" (Void, Purchase/Sale Transactions - Outgoing, Approved Transaction)
+
+# Transaction → ledger mapping: TO BE SUPPLIED by the accounting team (DEP-05 / DEP-17). One rule per transaction type,
+# e.g. which ledger is debited / credited for an Approved Transaction, a Void and a Purchase/Sale - Outgoing posting
+# on "Sundry Suspense Merchant Acquiring". Until supplied, accounting rules report NOT_CONFIGURED.
+ttCodeMaster: []
