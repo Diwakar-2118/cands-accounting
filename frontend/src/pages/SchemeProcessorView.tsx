@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { qs } from '../api';
-import { Card, ErrorBox, Status, useApi } from '../components';
-import { fmtDateTime, groupDigits, humanize } from '../format';
+import { Card, ErrorBox, useApi } from '../components';
+import { fmtDateTime, groupDigits } from '../format';
 
 type Group = {
   name: string;
@@ -16,20 +16,20 @@ type Group = {
   accountingMismatch: number;
   amountByCurrency: Record<string, string>;
   successAmountByCurrency: Record<string, string>;
+  wrongProcessor?: boolean;
 };
 
 type Header = {
   available: boolean;
   message?: string;
   executionId?: string;
-  businessDate?: string;
-  transactionModuleStatus?: string;
   accountingValidated?: boolean;
   accountingNote?: string;
 };
 
 type Overview = Header & {
   totals?: Group;
+  currencies?: string[];
   schemeConfigured?: boolean;
   schemeNote?: string;
   schemes?: Group[];
@@ -50,30 +50,25 @@ type Row = {
   accountingStatus: string;
 };
 
-type Page = Header & { total?: number; offset?: number; rows?: Row[] };
+type Page = Header & { total?: number; rows?: Row[] };
 
 // Categorical slots (validated reference palette), assigned in the configured scheme order – never cycled.
 const SLOTS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
 const UNMAPPED = '#9aa1a9';
-const PAGE = 100;
+const PAGE = 50;
 
 const money = (m?: Record<string, string>) =>
   m && Object.keys(m).length ? Object.entries(m).map(([c, v]) => `${c} ${groupDigits(v)}`).join(' · ') : '—';
-
 const pct = (part: number, whole: number) => (whole ? `${((part / whole) * 100).toFixed(1)}%` : '—');
 
 type Selection = { kind: 'scheme' | 'processor'; name: string } | null;
 type Quick = '' | 'SUCCESS' | 'FAILED' | 'PENDING' | 'NOT_IN_ACCOUNTING';
 
-export default function SchemeProcessorView() {
-  const { data, error } = useApi<Overview>('/api/transaction-view/overview');
+/** Scheme-wise and processor-wise transactions of one execution, shown on the dashboard. */
+export default function SchemeProcessorSection({ executionId }: { executionId: string }) {
+  const [currency, setCurrency] = useState('');
   const [sel, setSel] = useState<Selection>(null);
-  const tableRef = useRef<HTMLDivElement>(null);
-
-  const pick = (s: Selection) => {
-    setSel(s);
-    setTimeout(() => tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-  };
+  const { data, error } = useApi<Overview>(`/api/transaction-view/overview${qs({ executionId, currency })}`);
 
   const t = data?.totals;
   const schemes = data?.schemes ?? [];
@@ -81,114 +76,109 @@ export default function SchemeProcessorView() {
     const i = schemes.filter((s) => s.name !== 'Unmapped').findIndex((s) => s.name === name);
     return name === 'Unmapped' || i < 0 ? UNMAPPED : SLOTS[i % SLOTS.length];
   };
+  const toggle = (s: NonNullable<Selection>) => setSel(sel && sel.kind === s.kind && sel.name === s.name ? null : s);
+
+  const currencyTabs = (
+    <div className="seg-toggle" role="group" aria-label="Currency">
+      {['', ...(data?.currencies ?? [])].map((c) => (
+        <button key={c || 'all'} className={currency === c ? 'on' : ''} onClick={() => setCurrency(c)}>{c || 'All currencies'}</button>
+      ))}
+    </div>
+  );
 
   return (
-    <>
-      <div className="topbar" style={{ marginTop: -6 }}>
-        <div>
-          <h1>Scheme &amp; Processor Transactions</h1>
-          <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
-            {data?.executionId ? (
-              <>
-                Business date {data.businessDate} · execution <span className="mono">{data.executionId}</span>
-              </>
-            ) : (
-              'Scheme-wise and processor-wise transactions'
-            )}
-          </div>
-        </div>
-        {data?.transactionModuleStatus && <Status value={data.transactionModuleStatus} />}
-      </div>
+    <Card title="Scheme & Processor Transactions" sub="click a scheme or processor to filter the transaction records" actions={currencyTabs}>
       <ErrorBox error={error} />
       {data && !data.available && <div className="banner">{data.message}</div>}
-      {data?.accountingNote && (
-        <div className="banner">Accounting availability not validated – {data.accountingNote}</div>
-      )}
+      {data?.accountingNote && <div className="banner">Accounting availability not validated – {data.accountingNote}</div>}
 
       {t && (
-        <section className="grid kpis" style={{ marginBottom: 14 }}>
-          <Tile label="Total transactions" value={t.count} sub={money(t.amountByCurrency)} />
-          <Tile label="Successful" value={t.success} sub={pct(t.success, t.count)} tone="good" />
+        <section className="grid kpis six" style={{ marginBottom: 14 }}>
+          <Tile label="Total transactions" value={t.count} sub={currency ? `${currency} only` : 'all currencies'} />
+          <Tile label="Total amount" text={money(t.amountByCurrency)} sub={`approved ${money(t.successAmountByCurrency)}`} />
+          <Tile label="Approved" value={t.success} sub={pct(t.success, t.count)} tone="good" />
           <Tile label="Failed" value={t.failed} sub={pct(t.failed, t.count)} tone="bad" />
           <Tile label="Pending" value={t.pending} sub={pct(t.pending, t.count)} tone="warn" />
           <Tile
             label="Not in accounting"
             value={data?.accountingValidated ? t.notInAccounting : null}
-            sub={data?.accountingValidated ? 'successful, no accounting entry' : 'accounting not validated'}
-            tone="bad"
+            sub={data?.accountingValidated ? 'approved, accounting pending' : 'accounting not validated'}
+            tone="acc"
           />
         </section>
       )}
 
       {t && (
-        <div className="grid two">
-          <Card title="Scheme-wise transactions" sub="click a scheme to see its transactions">
+        <div className="grid split-sp" style={{ marginBottom: 14 }}>
+          <div className="sub-card">
+            <h3>Scheme-wise</h3>
             {!data?.schemeConfigured ? (
               <div className="banner">{data?.schemeNote}</div>
             ) : (
               <div className="scheme-split">
-                <Donut groups={schemes} total={t.count} colorOf={colorOf} onPick={(n) => pick({ kind: 'scheme', name: n })} />
-                <GroupTable
-                  groups={schemes}
-                  colorOf={colorOf}
-                  accountingValidated={!!data?.accountingValidated}
-                  selected={sel?.kind === 'scheme' ? sel.name : null}
-                  onPick={(n) => pick({ kind: 'scheme', name: n })}
-                />
+                <Donut groups={schemes} total={t.count} colorOf={colorOf} onPick={(n) => toggle({ kind: 'scheme', name: n })} />
+                <GroupTable groups={schemes} colorOf={colorOf} accountingValidated={!!data?.accountingValidated}
+                            selected={sel?.kind === 'scheme' ? sel.name : null} onPick={(n) => toggle({ kind: 'scheme', name: n })} />
               </div>
             )}
-          </Card>
-          <Card title="Processor-wise transactions" sub="click a processor to see its transactions">
+          </div>
+          <div className="sub-card">
+            <h3>Processor-wise</h3>
             <div className="proc-list">
               {(data?.processors ?? []).map((p) => (
                 <button
                   key={p.name}
-                  className={`proc${sel?.kind === 'processor' && sel.name === p.name ? ' on' : ''}`}
-                  onClick={() => pick({ kind: 'processor', name: p.name })}
-                  title={`${p.name}: ${p.success} successful, ${p.failed} failed, ${p.pending} pending`}
+                  className={`proc${p.wrongProcessor ? ' wrong' : ''}${sel?.kind === 'processor' && sel.name === p.name ? ' on' : ''}`}
+                  onClick={() => toggle({ kind: 'processor', name: p.name })}
                 >
                   <span className="proc-head">
-                    <strong>{p.name}</strong>
+                    <strong>
+                      {p.name}
+                      {p.wrongProcessor && <span className="badge bad" style={{ marginLeft: 8 }}>✕ Wrong processor – not in the configured list</span>}
+                    </strong>
                     <span className="muted">{groupDigits(p.count)} transactions · {money(p.amountByCurrency)}</span>
                   </span>
                   <StatusBar g={p} />
                   <span className="proc-counts">
-                    <span className="txt-good">✓ {groupDigits(p.success)} success</span>
+                    <span className="txt-good">✓ {groupDigits(p.success)} approved</span>
                     <span className="txt-bad">✕ {groupDigits(p.failed)} failed</span>
                     {p.pending > 0 && <span className="txt-warn">◐ {groupDigits(p.pending)} pending</span>}
-                    {data?.accountingValidated && (
-                      <span className={p.notInAccounting ? 'txt-bad' : 'muted'}>{groupDigits(p.notInAccounting)} not in accounting</span>
+                    {data?.accountingValidated && p.notInAccounting > 0 && (
+                      <span className="txt-acc">● {groupDigits(p.notInAccounting)} not in accounting</span>
                     )}
-                    <span className="link">View transactions ›</span>
                   </span>
                 </button>
               ))}
             </div>
-          </Card>
+          </div>
         </div>
       )}
 
-      <div ref={tableRef}>
-        {sel && data?.executionId && (
-          <TransactionsTable key={`${sel.kind}:${sel.name}`} sel={sel} executionId={data.executionId}
-                             accountingValidated={!!data.accountingValidated} onClear={() => setSel(null)} />
-        )}
-      </div>
-    </>
+      {data?.executionId && (
+        <TransactionRecords
+          key={`${sel?.kind}:${sel?.name}:${currency}`}
+          sel={sel}
+          currency={currency}
+          executionId={data.executionId}
+          accountingValidated={!!data.accountingValidated}
+          onClear={() => setSel(null)}
+        />
+      )}
+    </Card>
   );
 }
 
-function Tile({ label, value, sub, tone }: { label: string; value: number | null; sub?: string; tone?: 'good' | 'bad' | 'warn' }) {
+function Tile({ label, value, text, sub, tone }: { label: string; value?: number | null; text?: string; sub?: string; tone?: 'good' | 'bad' | 'warn' | 'acc' }) {
   return (
     <div className={`kpi${tone ? ' tone-' + tone : ''}`}>
       <div className="label">{label}</div>
-      <div className="value">{value === null ? '—' : groupDigits(value)}</div>
+      <div className="value" style={text ? { fontSize: 16 } : undefined}>{text ?? (value === null || value === undefined ? '—' : groupDigits(value))}</div>
       {sub && <div className="reason">{sub}</div>}
     </div>
   );
 }
 
-/** Success / failed / pending split as one thin stacked bar with 2px gaps. */
+/** Approved / failed / pending split as one thin stacked bar with 2px gaps. */
 function StatusBar({ g }: { g: Group }) {
   const parts = [
     ['good', g.success],
@@ -211,17 +201,14 @@ function Donut({ groups, total, colorOf, onPick }: { groups: Group[]; total: num
   const gap = shown.length > 1 ? 2 : 0;
   let acc = 0;
   return (
-    <svg viewBox="0 0 200 200" width="190" height="190" role="img" aria-label="Transactions by scheme">
+    <svg viewBox="0 0 200 200" width="180" height="180" role="img" aria-label="Transactions by scheme">
       <g transform="rotate(-90 100 100)">
         {shown.map((g) => {
           const len = total ? (g.count / total) * c : 0;
           const seg = (
-            <circle
-              key={g.name}
-              cx="100" cy="100" r={r} fill="none" stroke={colorOf(g.name)} strokeWidth="26"
-              strokeDasharray={`${Math.max(0, len - gap)} ${c}`} strokeDashoffset={-acc}
-              style={{ cursor: 'pointer' }} onClick={() => onPick(g.name)}
-            >
+            <circle key={g.name} cx="100" cy="100" r={r} fill="none" stroke={colorOf(g.name)} strokeWidth="26"
+                    strokeDasharray={`${Math.max(0, len - gap)} ${c}`} strokeDashoffset={-acc}
+                    style={{ cursor: 'pointer' }} onClick={() => onPick(g.name)}>
               <title>{`${g.name}: ${g.count} (${pct(g.count, total)})`}</title>
             </circle>
           );
@@ -245,7 +232,7 @@ function GroupTable({ groups, colorOf, accountingValidated, selected, onPick }: 
           <tr>
             <th>Scheme</th>
             <th className="num">Total</th>
-            <th className="num">Success</th>
+            <th className="num">Approved</th>
             <th className="num">Failed</th>
             {accountingValidated && <th className="num wrap-th">Not in<br />accounting</th>}
             <th className="num">Amount</th>
@@ -254,13 +241,11 @@ function GroupTable({ groups, colorOf, accountingValidated, selected, onPick }: 
         <tbody>
           {groups.map((g) => (
             <tr key={g.name} className={`clickable${selected === g.name ? ' sel' : ''}`} onClick={() => onPick(g.name)}>
-              <td>
-                <span className="dot" style={{ background: colorOf(g.name) }} /> {g.name}
-              </td>
+              <td><span className="dot" style={{ background: colorOf(g.name) }} /> {g.name}</td>
               <td className="num">{groupDigits(g.count)}</td>
               <td className="num txt-good">{groupDigits(g.success)}</td>
               <td className="num txt-bad">{groupDigits(g.failed)}</td>
-              {accountingValidated && <td className={`num${g.notInAccounting ? ' txt-bad' : ''}`}>{groupDigits(g.notInAccounting)}</td>}
+              {accountingValidated && <td className={`num${g.notInAccounting ? ' txt-acc' : ''}`}>{groupDigits(g.notInAccounting)}</td>}
               <td className="num">{money(g.amountByCurrency)}</td>
             </tr>
           ))}
@@ -271,28 +256,30 @@ function GroupTable({ groups, colorOf, accountingValidated, selected, onPick }: 
 }
 
 const STATUS_BADGE: Record<string, [string, string]> = {
-  SUCCESS: ['good', '✓ Success'],
+  SUCCESS: ['good', '✓ Approved'],
   FAILED: ['bad', '✕ Failed'],
   PENDING: ['warn', '◐ Pending'],
   UNCLASSIFIED: ['muted', 'Unclassified'],
 };
 const ACC_BADGE: Record<string, [string, string]> = {
   POSTED: ['good', '✓ In accounting'],
-  NOT_IN_ACCOUNTING: ['bad', '✕ Not in accounting'],
+  NOT_IN_ACCOUNTING: ['acc', '● Not in accounting'],
   ACCOUNTING_MISMATCH: ['bad', '! Entry mismatch'],
   NOT_REQUIRED: ['muted', 'Not required'],
   NOT_VALIDATED: ['muted', 'Not validated'],
 };
 
-function TransactionsTable({ sel, executionId, accountingValidated, onClear }: {
-  sel: NonNullable<Selection>; executionId: string; accountingValidated: boolean; onClear: () => void;
+function TransactionRecords({ sel, currency, executionId, accountingValidated, onClear }: {
+  sel: Selection; currency: string; executionId: string; accountingValidated: boolean; onClear: () => void;
 }) {
   const [quick, setQuick] = useState<Quick>('');
   const [offset, setOffset] = useState(0);
   useEffect(() => setOffset(0), [quick]);
   const path = `/api/transaction-view/transactions${qs({
     executionId,
-    [sel.kind]: sel.name,
+    scheme: sel?.kind === 'scheme' ? sel.name : undefined,
+    processor: sel?.kind === 'processor' ? sel.name : undefined,
+    currency,
     status: quick && quick !== 'NOT_IN_ACCOUNTING' ? quick : undefined,
     accounting: quick === 'NOT_IN_ACCOUNTING' ? 'NOT_IN_ACCOUNTING' : undefined,
     offset,
@@ -302,17 +289,20 @@ function TransactionsTable({ sel, executionId, accountingValidated, onClear }: {
   const total = data?.total ?? 0;
   const quicks: [Quick, string][] = [
     ['', 'All'],
-    ['SUCCESS', 'Success'],
+    ['SUCCESS', 'Approved'],
     ['FAILED', 'Failed'],
     ['PENDING', 'Pending'],
     ...(accountingValidated ? ([['NOT_IN_ACCOUNTING', 'Not in accounting']] as [Quick, string][]) : []),
   ];
   return (
-    <Card
-      title={`${sel.name} transactions`}
-      sub={`${humanize(sel.kind)} · ${groupDigits(total)} transactions`}
-      actions={<button onClick={onClear}>Close</button>}
-    >
+    <div className="sub-card">
+      <h3>
+        <span>
+          Transaction records{sel ? ` – ${sel.name}` : ''}{currency ? ` (${currency})` : ''}
+          <span className="muted" style={{ fontWeight: 400, marginLeft: 8 }}>{groupDigits(total)} transactions</span>
+        </span>
+        {sel && <button onClick={onClear}>Show all</button>}
+      </h3>
       <div className="tabs">
         {quicks.map(([k, label]) => (
           <button key={k || 'all'} className={quick === k ? 'on' : ''} onClick={() => setQuick(k)}>{label}</button>
@@ -325,7 +315,8 @@ function TransactionsTable({ sel, executionId, accountingValidated, onClear }: {
             <tr>
               <th>Transaction ID</th>
               <th>Date &amp; time</th>
-              <th>{sel.kind === 'scheme' ? 'Processor' : 'Scheme'}</th>
+              <th>Scheme</th>
+              <th>Processor</th>
               <th>Merchant</th>
               <th>RRN</th>
               <th className="num">Amount</th>
@@ -336,18 +327,17 @@ function TransactionsTable({ sel, executionId, accountingValidated, onClear }: {
           <tbody>
             {(data?.rows ?? []).map((r, i) => {
               const [tone, label] = STATUS_BADGE[r.statusClass] ?? ['muted', r.statusClass];
-              const [aTone, aLabel] = ACC_BADGE[r.accountingStatus] ?? ['muted', humanize(r.accountingStatus)];
+              const [aTone, aLabel] = ACC_BADGE[r.accountingStatus] ?? ['muted', r.accountingStatus];
               return (
                 <tr key={`${r.transactionId}-${i}`} className={`txn-row ${tone}`}>
                   <td className="mono">
                     {r.transactionId ? (
                       <Link to={`/lifecycle?ref=${encodeURIComponent(r.transactionId)}&executionId=${encodeURIComponent(executionId)}`}>{r.transactionId}</Link>
-                    ) : (
-                      '—'
-                    )}
+                    ) : '—'}
                   </td>
                   <td>{fmtDateTime(r.transactionDate)}</td>
-                  <td>{(sel.kind === 'scheme' ? r.processor : r.scheme) ?? '—'}</td>
+                  <td>{r.scheme ?? '—'}</td>
+                  <td>{r.processor ?? '—'}</td>
                   <td>{r.merchantName ?? '—'}</td>
                   <td className="mono">{r.rrn ?? '—'}</td>
                   <td className="num">{r.amount ? `${r.currency ?? ''} ${groupDigits(r.amount)}` : '—'}</td>
@@ -357,7 +347,7 @@ function TransactionsTable({ sel, executionId, accountingValidated, onClear }: {
               );
             })}
             {!loading && data?.rows?.length === 0 && (
-              <tr><td colSpan={8} className="muted">No transactions for this filter.</td></tr>
+              <tr><td colSpan={9} className="muted">No transactions for this filter.</td></tr>
             )}
           </tbody>
         </table>
@@ -369,6 +359,6 @@ function TransactionsTable({ sel, executionId, accountingValidated, onClear }: {
           <button disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>Next ›</button>
         </div>
       )}
-    </Card>
+    </div>
   );
 }

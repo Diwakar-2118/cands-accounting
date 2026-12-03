@@ -190,7 +190,7 @@ transactionRules:
     "*": { required: false }
   midPattern: "SYNM\\d{6}"
   netAmountDeductionFields: [mdr, gst]
-  processors: [PayU, SmartPay, Airtel]
+  processors: [PayU, SmartPay, Airtel, ICICI]
   validValues:
     transactionType: [COMPLETION, REFUND, FEE, HOLD]
     transactionStatus: [SUCCESS, FAILED, PENDING]

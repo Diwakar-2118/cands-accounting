@@ -19,8 +19,9 @@ public class TransactionViewController {
     }
 
     @GetMapping("/overview")
-    public Map<String, Object> overview(@RequestParam(required = false) String executionId) {
-        return view.overview(executionId);
+    public Map<String, Object> overview(@RequestParam(required = false) String executionId,
+                                        @RequestParam(required = false) String currency) {
+        return view.overview(executionId, currency);
     }
 
     @GetMapping("/transactions")
@@ -29,8 +30,9 @@ public class TransactionViewController {
                                             @RequestParam(required = false) String processor,
                                             @RequestParam(required = false) String status,
                                             @RequestParam(required = false) String accounting,
+                                            @RequestParam(required = false) String currency,
                                             @RequestParam(defaultValue = "0") int offset,
                                             @RequestParam(defaultValue = "200") int limit) {
-        return view.list(executionId, scheme, processor, status, accounting, Math.max(0, offset), Math.max(1, Math.min(limit, 2000)));
+        return view.list(executionId, scheme, processor, status, accounting, currency, Math.max(0, offset), Math.max(1, Math.min(limit, 2000)));
     }
 }

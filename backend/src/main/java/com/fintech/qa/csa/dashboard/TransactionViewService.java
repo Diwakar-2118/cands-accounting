@@ -47,7 +47,7 @@ public class TransactionViewService {
         this.config = config;
     }
 
-    public Map<String, Object> overview(String executionId) {
+    public Map<String, Object> overview(String executionId, String currency) {
         Execution e = resolve(executionId);
         Map<String, Object> out = header(e);
         if (e == null) return out;
@@ -61,7 +61,12 @@ public class TransactionViewService {
             }
         }
         Map<String, Group> processors = new TreeMap<>();
-        forEachRow(e.id, new Document(), row -> {
+        java.util.Set<String> currencies = new java.util.TreeSet<>();
+        app.getCollection(TransactionModule.TRANSACTION_RESULTS).distinct("currency", new Document("executionId", e.id), String.class)
+                .forEach(c -> { if (c != null) currencies.add(c); });
+        out.put("currencies", currencies);
+        out.put("currency", currency);
+        forEachRow(e.id, currencyFilter(currency), row -> {
             String acc = accountingStatus(row, accounting);
             total.add(row, acc);
             if (schemeConfigured) {
@@ -77,17 +82,24 @@ public class TransactionViewService {
             out.put("schemeNote", "Scheme groups are not configured (transactionView.schemeGroups) – NOT_CONFIGURED");
         }
         out.put("schemes", schemes.values().stream().filter(g -> g.count > 0 || schemeConfigured).map(Group::toMap).toList());
-        out.put("processors", processors.values().stream().map(Group::toMap).toList());
+        List<String> allowed = config.get().transactionRules == null ? List.of() : config.get().transactionRules.processors;
+        out.put("processorListConfigured", allowed != null && !allowed.isEmpty());
+        out.put("processors", processors.values().stream().map(g -> {
+            Map<String, Object> m = g.toMap();
+            // A processor outside the configured list is a data defect (TXN processor rule), shown as such.
+            m.put("wrongProcessor", allowed != null && !allowed.isEmpty() && !allowed.contains(g.name));
+            return m;
+        }).toList());
         return out;
     }
 
     public Map<String, Object> list(String executionId, String scheme, String processor, String statusClass,
-                                    String accountingStatus, int offset, int limit) {
+                                    String accountingStatus, String currency, int offset, int limit) {
         Execution e = resolve(executionId);
         Map<String, Object> out = header(e);
         if (e == null) return out;
         Map<String, Document> accounting = accountingIndex(e);
-        Document q = new Document();
+        Document q = currencyFilter(currency);
         if (scheme != null) q.append("scheme", scheme);
         if (processor != null) q.append("processor", processor);
         if (statusClass != null) q.append("statusClass", statusClass);
@@ -161,6 +173,10 @@ public class TransactionViewService {
         if (!(entries instanceof Number n)) return NOT_VALIDATED;   // stored by an older version
         if (n.intValue() == 0) return Boolean.TRUE.equals(a.getBoolean("eligible")) ? NOT_IN_ACCOUNTING : NOT_REQUIRED;
         return Boolean.TRUE.equals(a.getBoolean("defect")) ? ACCOUNTING_MISMATCH : POSTED;
+    }
+
+    private static Document currencyFilter(String currency) {
+        return currency == null || currency.isBlank() ? new Document() : new Document("currency", currency);
     }
 
     private void forEachRow(String executionId, Document filter, Consumer<Document> c) {

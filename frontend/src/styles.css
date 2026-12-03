@@ -133,3 +133,21 @@ tr.txn-row.bad td:first-child { box-shadow: inset 3px 0 0 var(--bad); }
 .scheme-split table th, .scheme-split table td { padding: 6px 6px; }
 th.wrap-th { white-space: normal; line-height: 1.15; }
 .scheme-split svg { flex: 0 0 auto; }
+
+/* accounting pending (not in accounting) = purple */
+:root { --acc: #6a3fc8; --acc-bg: #f1ebfc; }
+.badge.acc { background: var(--acc-bg); color: var(--acc); }
+.txt-acc { color: var(--acc); }
+.kpi.tone-acc::before { background: var(--acc); }
+.kpi.tone-acc .value { color: var(--acc); }
+.sub-card { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: #fff; min-width: 0; }
+.sub-card h3 { margin: 0 0 10px; font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.seg-toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg-toggle button { border: none; border-radius: 0; padding: 5px 12px; background: #fff; color: var(--ink-2); font-size: 13px; }
+.seg-toggle button + button { border-left: 1px solid var(--line); }
+.seg-toggle button.on { background: var(--accent); color: #fff; font-weight: 600; }
+.proc.wrong { border-color: var(--bad); background: #fff7f6; }
+
+.grid.kpis.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.grid.split-sp { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+@media (max-width: 1200px) { .grid.kpis.six { grid-template-columns: repeat(3, minmax(0, 1fr)); } .grid.split-sp { grid-template-columns: 1fr; } }

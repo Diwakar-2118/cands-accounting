@@ -5,6 +5,7 @@ import { canRun, useMe } from '../App';
 import { Bars, Card, ErrorBox, Kpi, KpiValue, Status, useApi } from '../components';
 import { fmtDateTime, groupDigits, humanize } from '../format';
 import { Dependency, ExecutionSummary, moduleLabel } from '../types';
+import SchemeProcessorSection from './SchemeProcessorView';
 
 type Overview = {
   configLabel?: string;
@@ -26,10 +27,6 @@ const KPI_GROUPS: { title: string; items: [string, string, boolean?][] }[] = [
   { title: 'C&S utilities', items: [['jvNotTriggered', 'JV not triggered', true], ['jvNotCompleted', 'JV not completed', true], ['bdfNotGenerated', 'BDF not generated', true]] },
 ];
 
-function counts(m?: Record<string, { count: number }>) {
-  if (!m) return null;
-  return Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.count]));
-}
 
 export default function Dashboard() {
   const me = useMe();
@@ -100,6 +97,7 @@ export default function Dashboard() {
           </div>
         </Card>
       )}
+      {ex && <SchemeProcessorSection executionId={ex.id} />}
       {ex &&
         KPI_GROUPS.map((g) => (
           <Card key={g.title} title={g.title}>
@@ -144,8 +142,6 @@ export default function Dashboard() {
       )}
       {ex && (
         <div className="grid two">
-          <Card title="Transactions by processor" sub="count"><Bars data={counts(data?.byProcessor)} unit="transactions" /></Card>
-          <Card title="Transactions by payment method" sub="count"><Bars data={counts(data?.byPaymentMethod)} unit="transactions" /></Card>
           <Card title="Exceptions by module"><Bars data={relabel(data?.exceptionsByModule)} unit="exceptions" /></Card>
           <Card title="Exceptions by severity"><Bars data={data?.exceptionsBySeverity} unit="exceptions" /></Card>
         </div>

@@ -40,7 +40,7 @@ public class SyntheticDataSeeder {
     private static final Logger log = LoggerFactory.getLogger(SyntheticDataSeeder.class);
     public static final String DB = "synthetic_cs_demo";
 
-    private static final String[] PROCESSORS = {"PayU", "SmartPay", "Airtel"};
+    private static final String[] PROCESSORS = {"PayU", "SmartPay", "Airtel", "ICICI"};
     private static final String[] CATEGORIES = {"Cards", "Cards", "Cards", "UPI", "UPI", "UPI", "Netbanking", "BNPL", "EMI",
             "Wallets", "Fee & Others", "Cross Border", "Hold"};
 
@@ -109,7 +109,7 @@ public class SyntheticDataSeeder {
         p.take(success.and(card), 2).forEach(d -> d.put("rrn", null));
         expect("TRANSACTION", "TXN-002", 2);
 
-        p.take(nonCardSettleable, 1).forEach(d -> d.put("processor", "AcmePay"));
+        p.take(nonCardSettleable, 1).forEach(d -> d.put("processor", "UNLISTED_PROC"));
         expect("TRANSACTION", "TXN-007", 1);
 
         p.take(nonCardSettleable, 1).forEach(d -> merchant(d).put("name", "SYN Renamed Merchant"));

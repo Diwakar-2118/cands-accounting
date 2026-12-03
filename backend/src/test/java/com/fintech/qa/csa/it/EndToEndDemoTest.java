@@ -229,7 +229,7 @@ class EndToEndDemoTest {
     @Test
     @SuppressWarnings("unchecked")
     void schemeAndProcessorViewAddsUpAndFlagsTransactionsMissingFromAccounting() {
-        Map<String, Object> o = transactionView.overview(execution.id);
+        Map<String, Object> o = transactionView.overview(execution.id, null);
         Map<String, Object> totals = (Map<String, Object>) o.get("totals");
         long total = ((Number) totals.get("count")).longValue();
         assertThat(total).isEqualTo(execution.module(ModuleName.TRANSACTION).processed);
@@ -250,13 +250,21 @@ class EndToEndDemoTest {
                 .isPositive();
 
         Map<String, Object> proc = ((List<Map<String, Object>>) o.get("processors")).get(0);
-        Map<String, Object> page = transactionView.list(execution.id, null, (String) proc.get("name"), "FAILED", null, 0, 2000);
+        Map<String, Object> page = transactionView.list(execution.id, null, (String) proc.get("name"), "FAILED", null, null, 0, 2000);
         assertThat(((Number) page.get("total")).longValue()).isEqualTo(((Number) proc.get("failed")).longValue());
         assertThat((List<Map<String, Object>>) page.get("rows")).allSatisfy(r -> {
             assertThat(r.get("statusClass")).isEqualTo("FAILED");
             assertThat(r).doesNotContainKey("cardNumber");
         });
-        Map<String, Object> missing = transactionView.list(execution.id, null, null, null, "NOT_IN_ACCOUNTING", 0, 2000);
+        List<Map<String, Object>> procs = (List<Map<String, Object>>) o.get("processors");
+        assertThat(procs).extracting(g -> g.get("name")).contains("ICICI").doesNotContain("AcmePay");
+        assertThat(procs).allSatisfy(g -> assertThat(g.get("wrongProcessor")).isEqualTo(g.get("name").equals("UNLISTED_PROC")));
+        long byCurrency = 0;
+        for (String ccy : (java.util.Set<String>) o.get("currencies")) {
+            byCurrency += ((Number) ((Map<String, Object>) transactionView.overview(execution.id, ccy).get("totals")).get("count")).longValue();
+        }
+        assertThat(byCurrency).isEqualTo(total);
+        Map<String, Object> missing = transactionView.list(execution.id, null, null, null, "NOT_IN_ACCOUNTING", null, 0, 2000);
         assertThat(((Number) missing.get("total")).longValue()).isEqualTo(((Number) totals.get("notInAccounting")).longValue());
     }
 }
