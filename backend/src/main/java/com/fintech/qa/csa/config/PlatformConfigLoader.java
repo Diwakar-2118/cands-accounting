@@ -30,6 +30,8 @@ public class PlatformConfigLoader {
     private volatile PlatformConfig current = new PlatformConfig();
     private volatile String loadError;
     private volatile Instant loadedAt;
+    private volatile String rawYaml;
+    private volatile String origin;
 
     public PlatformConfigLoader(PlatformProperties properties) {
         this.properties = properties;
@@ -40,7 +42,9 @@ public class PlatformConfigLoader {
         String location = properties.getConfigFile();
         if (location == null || location.isBlank()) {
             current = new PlatformConfig();
-            loadError = "platform.config-file (PLATFORM_CONFIG_FILE) is not set";
+            rawYaml = null;
+            origin = null;
+            loadError = "No mapping configuration yet – add it on the Configuration page (or set PLATFORM_CONFIG_FILE)";
             loadedAt = Instant.now();
             log.warn("No business configuration file configured; all modules will report NOT_CONFIGURED");
             return current;
@@ -48,7 +52,10 @@ public class PlatformConfigLoader {
         String resolved = location.startsWith("classpath:") ? location : (location.startsWith("file:") ? location : "file:" + location);
         Resource resource = new DefaultResourceLoader().getResource(resolved);
         try (InputStream in = resource.getInputStream()) {
-            current = parse(in);
+            String text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            current = parse(new java.io.ByteArrayInputStream(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            rawYaml = text;
+            origin = "file " + location;
             loadError = null;
             log.info("Loaded business configuration from {}", location);
         } catch (IOException e) {
@@ -74,6 +81,32 @@ public class PlatformConfigLoader {
             }
             throw new IOException(e.getMessage(), e);
         }
+    }
+
+    /** True when the mapping comes from PLATFORM_CONFIG_FILE (then the Configuration page cannot replace it). */
+    public boolean fileConfigured() {
+        String location = properties.getConfigFile();
+        return location != null && !location.isBlank();
+    }
+
+    /** Applies a validated YAML mapping (saved on the Configuration page). Throws when it does not parse. */
+    public synchronized PlatformConfig apply(String yaml, String origin) throws IOException {
+        PlatformConfig parsed = parse(new java.io.ByteArrayInputStream(yaml.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        current = parsed;
+        rawYaml = yaml;
+        this.origin = origin;
+        loadError = null;
+        loadedAt = Instant.now();
+        log.info("Applied business configuration from {}", origin);
+        return parsed;
+    }
+
+    public String getRawYaml() {
+        return rawYaml;
+    }
+
+    public String getOrigin() {
+        return origin;
     }
 
     public PlatformConfig get() {

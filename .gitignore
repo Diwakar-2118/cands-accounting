@@ -23,3 +23,6 @@ config/local-*.yml
 *.iml
 .DS_Store
 Thumbs.db
+
+# local real-data run: app database, generated login and keys – never commit
+local-run/

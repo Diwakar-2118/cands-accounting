@@ -39,10 +39,10 @@ public class ReadOnlyMongoGateway {
     private static final Logger log = LoggerFactory.getLogger(ReadOnlyMongoGateway.class);
     static final Set<String> FORBIDDEN_STAGES = Set.of("$out", "$merge");
 
-    private final PlatformProperties.Source cfg;
-    private final MongoClient client;
-    private final boolean ownsClient;
-    private final String configurationProblem;
+    private volatile PlatformProperties.Source cfg;
+    private volatile MongoClient client;
+    private volatile boolean ownsClient;
+    private volatile String configurationProblem;
     private final Deque<QueryFailure> recentFailures = new ArrayDeque<>();
 
     public record QueryFailure(Instant at, String collection, String operation, String message) {
@@ -54,43 +54,73 @@ public class ReadOnlyMongoGateway {
 
     @org.springframework.beans.factory.annotation.Autowired
     public ReadOnlyMongoGateway(PlatformProperties properties, ObjectProvider<MongoClient> applicationClient) {
+        Connected c = connect(properties.getSource(), applicationClient);
         this.cfg = properties.getSource();
-        MongoClient c = null;
-        boolean owns = false;
-        String problem = null;
+        this.client = c.client();
+        this.ownsClient = c.owns();
+        this.configurationProblem = c.problem();
+        if (c.problem() != null) {
+            log.warn("Source MongoDB not configured: {}", c.problem());
+        }
+    }
+
+    /** Result of building a client from settings: client (or null) and the reason it could not be built. */
+    public record Connected(MongoClient client, boolean owns, String problem) {
+    }
+
+    /** Builds a client for the given settings without touching the live connection. */
+    public static Connected connect(PlatformProperties.Source cfg, ObjectProvider<MongoClient> applicationClient) {
         if (cfg.getDatabase() == null || cfg.getDatabase().isBlank()) {
-            problem = "MONGODB_DATABASE is not set";
-        } else if (cfg.isUseApplicationClient()) {
-            c = applicationClient.getIfAvailable();
-            if (c == null) {
-                problem = "use-application-client is set but no application MongoClient exists";
+            return new Connected(null, false, "Source database name (MONGODB_DATABASE) is not set");
+        }
+        if (cfg.isUseApplicationClient()) {
+            MongoClient c = applicationClient == null ? null : applicationClient.getIfAvailable();
+            return c == null ? new Connected(null, false, "use-application-client is set but no application MongoClient exists")
+                    : new Connected(c, false, null);
+        }
+        if (cfg.getUri() == null || cfg.getUri().isBlank()) {
+            return new Connected(null, false, "Source connection string (MONGODB_URI) is not set");
+        }
+        try {
+            MongoClientSettings.Builder b = MongoClientSettings.builder()
+                    .applyConnectionString(new ConnectionString(cfg.getUri()))
+                    .readPreference(ReadPreference.secondaryPreferred())
+                    .applyToConnectionPoolSettings(p -> p.maxSize(cfg.getMaxPoolSize()))
+                    .applyToSocketSettings(s -> s.readTimeout((int) cfg.getQueryTimeoutMs() + 5_000, TimeUnit.MILLISECONDS))
+                    .applyToClusterSettings(s -> s.serverSelectionTimeout(10, TimeUnit.SECONDS));
+            if (cfg.getUsername() != null && !cfg.getUsername().isBlank()) {
+                b.credential(MongoCredential.createCredential(cfg.getUsername(), cfg.getAuthSource(),
+                        cfg.getPassword() == null ? new char[0] : cfg.getPassword().toCharArray()));
             }
-        } else if (cfg.getUri() == null || cfg.getUri().isBlank()) {
-            problem = "MONGODB_URI is not set";
-        } else {
+            return new Connected(MongoClients.create(b.build()), true, null);
+        } catch (RuntimeException e) {
+            return new Connected(null, false, "Invalid source MongoDB configuration: " + e.getClass().getSimpleName()
+                    + (e.getMessage() == null ? "" : " – " + redact(e.getMessage())));
+        }
+    }
+
+    /**
+     * Replaces the live source connection (from the Configuration page). The caller must make sure no execution is
+     * running. The previous client is closed after the swap.
+     */
+    public synchronized void reconnect(PlatformProperties.Source newCfg, Connected c) {
+        MongoClient old = ownsClient ? client : null;
+        this.cfg = newCfg;
+        this.client = c.client();
+        this.ownsClient = c.owns();
+        this.configurationProblem = c.problem();
+        if (old != null && old != c.client()) {
             try {
-                MongoClientSettings.Builder b = MongoClientSettings.builder()
-                        .applyConnectionString(new ConnectionString(cfg.getUri()))
-                        .readPreference(ReadPreference.secondaryPreferred())
-                        .applyToConnectionPoolSettings(p -> p.maxSize(cfg.getMaxPoolSize()))
-                        .applyToSocketSettings(s -> s.readTimeout((int) cfg.getQueryTimeoutMs() + 5_000, TimeUnit.MILLISECONDS))
-                        .applyToClusterSettings(s -> s.serverSelectionTimeout(10, TimeUnit.SECONDS));
-                if (cfg.getUsername() != null && !cfg.getUsername().isBlank()) {
-                    b.credential(MongoCredential.createCredential(cfg.getUsername(), cfg.getAuthSource(),
-                            cfg.getPassword() == null ? new char[0] : cfg.getPassword().toCharArray()));
-                }
-                c = MongoClients.create(b.build());
-                owns = true;
+                old.close();
             } catch (RuntimeException e) {
-                problem = "Invalid source MongoDB configuration: " + e.getClass().getSimpleName();
+                log.warn("Closing previous source client failed: {}", e.getMessage());
             }
         }
-        this.client = c;
-        this.ownsClient = owns;
-        this.configurationProblem = problem;
-        if (problem != null) {
-            log.warn("Source MongoDB not configured: {}", problem);
-        }
+        log.info("Source MongoDB connection replaced: database={} uri={}", newCfg.getDatabase(), redact(newCfg.getUri()));
+    }
+
+    public PlatformProperties.Source settings() {
+        return cfg;
     }
 
     /** Test constructor. */
@@ -132,7 +162,7 @@ public class ReadOnlyMongoGateway {
         }
     }
 
-    static String redact(String uri) {
+    public static String redact(String uri) {
         if (uri == null) {
             return null;
         }

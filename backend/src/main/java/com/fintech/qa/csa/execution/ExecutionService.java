@@ -81,7 +81,7 @@ public class ExecutionService {
 
     private Execution create(LocalDate businessDate, String trigger, String user) {
         Execution e = new Execution();
-        e.id = "EXE-" + DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(Instant.now().atOffset(ZoneOffset.UTC))
+        e.id = "EXE-" + DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(Instant.now().atZone(java.time.ZoneId.of("Asia/Kolkata")))
                 + "-" + UUID.randomUUID().toString().substring(0, 6);
         e.businessDate = businessDate;
         e.trigger = trigger;

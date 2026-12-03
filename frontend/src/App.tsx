@@ -61,7 +61,7 @@ export default function App() {
           ))}
           <div className="nav-group">Platform</div>
           <NavLink to="/executions">Execution History</NavLink>
-          <NavLink to="/setup">Configuration &amp; Dependencies</NavLink>
+          <NavLink to="/setup">Configuration</NavLink>
           <NavLink to="/qa-assist">QA Assist (AI)</NavLink>
         </nav>
         <main className="main">

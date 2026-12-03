@@ -47,39 +47,52 @@ Results appear on a dashboard with an exception workflow.
 | Journal Voucher | JV triggered / completed, flag and scheme vs JV name, reused JV names, files without a JV |
 | UPI Summary BDF | BDF generated, file date vs date in the name, processing order, duplicates, files without a BDF |
 
-## Run the demo (synthetic data, embedded MongoDB)
+## Run on real data (local)
 
-Requirements: Java 17+, Maven 3.9+, Node 20+.
+Requirements: Java 17+, Maven 3.9+, Node 20+, Git Bash. Build once, then start:
 
 ```bash
-cd frontend && npm ci && npm run build          # builds the UI into the backend's static resources
-cd ../backend && mvn -Pdemo spring-boot:run -Dspring-boot.run.profiles=demo
+cd frontend && npm ci && npm run build && cd ../backend && mvn -B package -DskipTests && cd ..
+scripts/run-local.sh
 ```
 
-Open http://localhost:8080 and sign in with one of the demo-only users: `admin / admin-demo`,
-`analyst / analyst-demo` or `viewer / viewer-demo`. The demo database `synthetic_cs_demo` contains deliberately
-injected defects. Run a validation for yesterday's date from the dashboard.
+The script starts a local MongoDB for the platform's **own** data (executions, exceptions, audit, saved configuration) in
+`local-run/appdb`. On first run it creates `local-run/.env` with an `admin` login and an encryption key; the password is in
+`local-run/admin-password.txt`. `local-run/` is git-ignored. Then open http://localhost:8080 and go to **Configuration**:
 
-For UI development, run `npm run dev` in `frontend/`. It proxies `/api` to port 8080.
+1. **C&S source database** – enter the connection string, database and a **read-only** user, *Test connection*, then
+   *Save & connect*. The test lists the collections and warns if the user can write. The password is never shown again
+   and is saved only encrypted with `PLATFORM_SECRET_KEY`.
+2. **Data mapping** – *Load template*, fill collections / fields / statuses / schemes / processors / TT codes using
+   **Run discovery**, *Validate*, *Save as new version*. Every version is kept and audited. Anything left `<TBD>` stays
+   NOT CONFIGURED.
+3. Run a validation from the Dashboard. Until both are done, every module reports what is missing – no numbers are shown.
 
-## Run against a real environment
+All dates and times on screen are **Indian Standard Time (IST)**; the default business date is yesterday in India.
 
-1. Copy `config-templates/cands-platform-config.template.yml`. Confirm every `<TBD>` / `CONFIRM` item using
-   **Configuration & Dependencies → Run discovery**. Placeholders are treated as unmapped.
-2. Set the environment variables below (for example from a secret store). Never put them in files in this repository.
+## Run on real data (server)
+
+1. Set the environment variables below (for example from a secret store). Never put them in files in this repository.
+   The mapping can come from `PLATFORM_CONFIG_FILE` (read-only on the page) or be saved on the Configuration page.
 
 | Variable | Purpose |
 |---|---|
-| `MONGODB_URI`, `MONGODB_DATABASE`, `MONGODB_USERNAME`, `MONGODB_PASSWORD` | Read-only source C&S database |
-| `APP_MONGODB_URI` | The platform's own database (executions, exceptions, audit) |
-| `PLATFORM_CONFIG_FILE` | Path to the confirmed configuration file |
+| `MONGODB_URI`, `MONGODB_DATABASE`, `MONGODB_USERNAME`, `MONGODB_PASSWORD` | Read-only source C&S database (or set it on the Configuration page) |
+| `APP_MONGODB_URI` | The platform's own database (executions, exceptions, audit, configuration) |
+| `PLATFORM_CONFIG_FILE` | Optional path to a mapping file (otherwise saved on the Configuration page) |
+| `PLATFORM_SECRET_KEY` | Encrypts secrets saved from the Configuration page |
 | `PLATFORM_ADMIN_USER` / `PLATFORM_ADMIN_PASSWORD_HASH` (and the analyst / viewer equivalents) | Users; bcrypt hashes such as `{bcrypt}$2a$...` |
-| `PLATFORM_SCHEDULE_CRON` | Optional scheduled run |
+| `PLATFORM_SCHEDULE_CRON`, `PLATFORM_SCHEDULE_ZONE` (default `Asia/Kolkata`) | Optional scheduled run |
 | `PLATFORM_AI_ENABLED`, `ANTHROPIC_API_KEY` | Optional, only after approval |
 
 ```bash
 cd backend && mvn -B package && java -jar target/cs-accounting-validation-0.1.0-SNAPSHOT.jar
 ```
+
+## Demo / automated tests only (synthetic data)
+
+The `demo` profile (embedded MongoDB + synthetic data with injected defects) is used **only** by the automated tests and
+for demonstrations: `cd backend && mvn -Pdemo spring-boot:run -Dspring-boot.run.profiles=demo`. It never runs by default.
 
 ## Tests
 

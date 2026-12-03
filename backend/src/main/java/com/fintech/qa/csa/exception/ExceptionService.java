@@ -111,7 +111,8 @@ public class ExceptionService {
         COLUMNS.put("Actual Value", e -> e.actualValue);
         COLUMNS.put("Failure Reason", e -> e.failureReason);
         COLUMNS.put("Rule Source", e -> e.ruleSource);
-        COLUMNS.put("Detected At", e -> e.detectedAt);
+        COLUMNS.put("Detected At (IST)", e -> e.detectedAt == null ? null
+                : java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").format(e.detectedAt.atZone(java.time.ZoneId.of("Asia/Kolkata"))));
     }
 
     public byte[] csv(List<ExceptionRecord> rows) {

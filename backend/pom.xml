@@ -94,6 +94,16 @@
   </profiles>
 
   <build>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <resource>
+        <!-- served on the Configuration page as the starting point for a real-environment mapping -->
+        <directory>../config-templates</directory>
+        <targetPath>config-templates</targetPath>
+      </resource>
+    </resources>
     <plugins>
       <plugin>
         <groupId>org.springframework.boot</groupId>

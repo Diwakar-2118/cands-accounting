@@ -47,7 +47,7 @@ export async function get<T>(path: string): Promise<T> {
   return handle<T>(await fetch(path, { headers: headers() }));
 }
 
-export async function send<T>(method: 'POST' | 'PATCH', path: string, body: unknown): Promise<T> {
+export async function send<T>(method: 'POST' | 'PATCH' | 'PUT', path: string, body: unknown): Promise<T> {
   return handle<T>(
     await fetch(path, { method, headers: headers({ 'Content-Type': 'application/json' }), body: JSON.stringify(body) }),
   );

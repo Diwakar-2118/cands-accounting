@@ -50,10 +50,13 @@ public class ApiController {
     private final PlatformConfigLoader config;
     private final ReadOnlyMongoGateway gateway;
     private final AuditService audit;
+    private final com.fintech.qa.csa.configuration.ConfigurationService configuration;
 
     public ApiController(ExecutionService executions, ExceptionService exceptions, DashboardService dashboard,
                          DependencyRegisterService dependencies, SchemaDiscoveryService discovery,
-                         PlatformConfigLoader config, ReadOnlyMongoGateway gateway, AuditService audit) {
+                         PlatformConfigLoader config, ReadOnlyMongoGateway gateway, AuditService audit,
+                         com.fintech.qa.csa.configuration.ConfigurationService configuration) {
+        this.configuration = configuration;
         this.executions = executions;
         this.exceptions = exceptions;
         this.dashboard = dashboard;
@@ -109,12 +112,13 @@ public class ApiController {
         out.put("config", config.get());
         out.put("loadError", config.getLoadError());
         out.put("loadedAt", config.getLoadedAt());
+        out.put("origin", config.getOrigin());
         return out;
     }
 
     @PostMapping("/config/reload")
     public Map<String, Object> reload(Principal p) {
-        config.reload();
+        configuration.reloadMapping();
         audit.record(p.getName(), "CONFIG_RELOAD", null, Map.of());
         return configView();
     }

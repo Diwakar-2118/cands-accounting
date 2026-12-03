@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { send } from '../api';
 import { canRun, useMe } from '../App';
 import { Bars, Card, ErrorBox, Kpi, KpiValue, Status, useApi } from '../components';
-import { fmtDateTime, groupDigits, humanize } from '../format';
+import { fmtDateTime, groupDigits, humanize, istDate } from '../format';
 import { Dependency, ExecutionSummary, moduleLabel } from '../types';
 import SchemeProcessorSection from './SchemeProcessorView';
 
@@ -31,7 +31,7 @@ const KPI_GROUPS: { title: string; items: [string, string, boolean?][] }[] = [
 export default function Dashboard() {
   const me = useMe();
   const { data, error, reload } = useApi<Overview>('/api/dashboard/overview');
-  const [bd, setBd] = useState(() => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10));
+  const [bd, setBd] = useState(() => istDate(1));
   const [running, setRunning] = useState<string | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
 

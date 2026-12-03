@@ -43,7 +43,7 @@ platform:
     model: ${PLATFORM_AI_MODEL:claude-opus-5-5}
   schedule:
     cron: ${PLATFORM_SCHEDULE_CRON:-}
-    zone: ${PLATFORM_SCHEDULE_ZONE:UTC}
+    zone: ${PLATFORM_SCHEDULE_ZONE:Asia/Kolkata}
     business-date-offset-days: ${PLATFORM_BUSINESS_DATE_OFFSET_DAYS:1}
 
 management:

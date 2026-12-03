@@ -64,7 +64,7 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/actuator/health", "/", "/index.html", "/assets/**", "/favicon.svg").permitAll()
-                        .requestMatchers("/api/discovery", "/api/config/reload", "/api/audit").hasRole("ADMIN")
+                        .requestMatchers("/api/discovery", "/api/config/reload", "/api/audit", "/api/configuration/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/executions").hasAnyRole("QA_ANALYST", "ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/exceptions/**").hasAnyRole("QA_ANALYST", "ADMIN")
                         .requestMatchers("/api/exceptions/export").hasAnyRole("QA_ANALYST", "ADMIN")

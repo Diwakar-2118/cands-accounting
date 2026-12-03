@@ -55,9 +55,27 @@ export function barWidth(value: number, max: number): string {
   return `${Math.max(0, Math.min(100, (value / max) * 100)).toFixed(1)}%`;
 }
 
-/** Shows instants in UTC (the server stores UTC); never silently shifts them into the browser's zone. */
+/** Indian Standard Time for everything shown on screen (the server sends UTC instants). */
+export const DISPLAY_ZONE = 'Asia/Kolkata';
+
+function istParts(d: Date): Record<string, string> {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: DISPLAY_ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(d);
+  return Object.fromEntries(parts.map((p) => [p.type, p.value]));
+}
+
+/** "2026-12-02 22:47 IST" – instants are converted to Indian time, never shown in the browser's own zone. */
 export function fmtDateTime(iso: string | null | undefined): string {
   if (!iso) return '—';
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : `${d.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+  if (Number.isNaN(d.getTime())) return iso;
+  const p = istParts(d);
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute} IST`;
+}
+
+/** Calendar date (yyyy-MM-dd) in India, `daysBack` days before now – the default business date. */
+export function istDate(daysBack = 0, now: Date = new Date()): string {
+  const p = istParts(new Date(now.getTime() - daysBack * 86_400_000));
+  return `${p.year}-${p.month}-${p.day}`;
 }

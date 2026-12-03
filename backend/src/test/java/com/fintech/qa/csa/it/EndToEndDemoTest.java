@@ -36,6 +36,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -266,5 +268,25 @@ class EndToEndDemoTest {
         assertThat(byCurrency).isEqualTo(total);
         Map<String, Object> missing = transactionView.list(execution.id, null, null, null, "NOT_IN_ACCOUNTING", null, 0, 2000);
         assertThat(((Number) missing.get("total")).longValue()).isEqualTo(((Number) totals.get("notInAccounting")).longValue());
+    }
+
+    @Test
+    void configurationPageIsAdminOnlyNeverReturnsSecretsAndValidatesTheMapping() throws Exception {
+        mvc.perform(get("/api/configuration/source").with(httpBasic("analyst", "analyst-demo"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/configuration/source").with(httpBasic("admin", "admin-demo"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.password").doesNotExist())
+                .andExpect(jsonPath("$.passwordSet").exists());
+        mvc.perform(post("/api/configuration/source/test").with(httpBasic("admin", "admin-demo")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"uri\":\"not-a-mongo-uri\",\"database\":\"x\",\"password\":\"s3cret\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.ok").value(false))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("s3cret"))));
+        mvc.perform(post("/api/configuration/mapping/validate").with(httpBasic("admin", "admin-demo")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"yaml\":\"{categories: {CS_TRANSACTIONS: {collecton: typo}}}\"}"))
+                .andExpect(jsonPath("$.valid").value(false));
+        mvc.perform(get("/api/configuration/mapping/template").with(httpBasic("admin", "admin-demo")))
+                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("transactionView")));
+        // The demo mapping comes from a file, so the page must refuse to overwrite it.
+        mvc.perform(put("/api/configuration/mapping").with(httpBasic("admin", "admin-demo")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"yaml\":\"label: x\"}")).andExpect(status().isConflict());
     }
 }
