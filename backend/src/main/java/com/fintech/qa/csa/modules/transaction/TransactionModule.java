@@ -1,7 +1,9 @@
 package com.fintech.qa.csa.modules.transaction;
 
 import com.fintech.qa.csa.config.PlatformConfig.CategoryMapping;
+import com.fintech.qa.csa.config.PlatformConfig.SchemeGroup;
 import com.fintech.qa.csa.config.PlatformConfig.TransactionRules;
+import com.fintech.qa.csa.config.PlatformConfig.TransactionViewConfig;
 import com.fintech.qa.csa.core.FieldPaths;
 import com.fintech.qa.csa.core.MoneyReader;
 import com.fintech.qa.csa.core.MoneyValue;
@@ -36,6 +38,9 @@ import java.util.TreeSet;
 public class TransactionModule implements ValidationModule {
 
     private static final String UNKNOWN = "(missing)";
+    public static final String TRANSACTION_RESULTS = "transaction_results";
+    /** Scheme label for a transaction no configured group matches – shown as such, never guessed. */
+    public static final String UNMAPPED_SCHEME = "Unmapped";
 
     @Override
     public List<ModuleName> names() {
@@ -56,6 +61,10 @@ public class TransactionModule implements ValidationModule {
         }
 
         TransactionRuleEngine engine = new TransactionRuleEngine(rules);
+        TransactionViewConfig view = ctx.config().transactionView;
+        if (view == null || !view.isConfigured()) {
+            run.notes.add("transactionView.schemeGroups not configured – scheme-wise view shows NOT_CONFIGURED");
+        }
         Accumulator acc = new Accumulator(rules);
 
         run.expectedCount = ctx.gateway().count(m.collection, filter);
@@ -76,6 +85,7 @@ public class TransactionModule implements ValidationModule {
             results.add(acc.duplicateCheck(v));
             run.recordOutcome(results);
             acc.addProcessed(v, engine, results);
+            ctx.storeResult(TRANSACTION_RESULTS, viewRow(v, engine, view));
             RecordRef ref = RecordRef.of(m, doc);
             for (RuleResult r : results) {
                 if (r.outcome().isDefect()) {
@@ -169,6 +179,33 @@ public class TransactionModule implements ValidationModule {
             run.record(RuleResult.error("TXN-TOTALS", null, "Aggregation failed: " + e.getMessage()));
             run.notes.add("Independent aggregation failed: " + e.getMessage());
         }
+    }
+
+    /** Per-transaction row for the scheme / processor view (application database only; no card data). */
+    static Document viewRow(RecordView v, TransactionRuleEngine engine, TransactionViewConfig view) {
+        MoneyValue amt = v.money("transactionAmount");
+        return new Document("transactionId", v.str("transactionId"))
+                .append("transactionDate", v.raw("transactionDate") instanceof java.util.Date d ? d.toInstant().toString() : v.str("transactionDate"))
+                .append("rrn", v.str("rrn"))
+                .append("mid", v.str("mid"))
+                .append("merchantName", v.str("merchantName"))
+                .append("scheme", schemeOf(v, view))
+                .append("processor", v.str("processorName"))
+                .append("transactionStatus", v.str("transactionStatus"))
+                .append("statusClass", engine.classify(v))
+                .append("amount", amt != null && amt.parseable() ? amt.value().toPlainString() : null)
+                .append("currency", v.str("currency"));
+    }
+
+    /** First configured group whose field holds one of its values; null when the view is not configured. */
+    static String schemeOf(RecordView v, TransactionViewConfig view) {
+        if (view == null || !view.isConfigured()) return null;
+        for (SchemeGroup g : view.schemeGroups) {
+            if (!g.isConfigured()) continue;
+            String val = v.str(g.field);
+            if (val != null && g.values.contains(val)) return g.label;
+        }
+        return UNMAPPED_SCHEME;
     }
 
     private static Map<String, Object> evidenceOf(RecordView v) {

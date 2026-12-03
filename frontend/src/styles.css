@@ -101,3 +101,35 @@ tr:hover td { background: #fffaf6; }
 pre.box { background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow: auto; max-height: 420px; font-size: 12px; }
 .ai-tag { background: #eef2ff; color: #3730a3; border-radius: 10px; padding: 1px 8px; font-size: 11px; font-weight: 600; }
 @media (max-width: 900px) { .shell { grid-template-columns: 1fr; } .side { position: static; height: auto; } }
+
+/* Scheme & processor view */
+.kpi.tone-good::before { background: var(--good); }
+.kpi.tone-good .value { color: var(--good); }
+.kpi.tone-bad::before { background: var(--bad); }
+.kpi.tone-bad .value { color: var(--bad); }
+.kpi.tone-warn::before { background: #d4a72c; }
+.txt-good { color: var(--good); }
+.txt-bad { color: var(--bad); }
+.txt-warn { color: var(--warn); }
+.scheme-split { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+tr.clickable { cursor: pointer; }
+tr.sel td { background: var(--accent-soft); }
+.proc-list { display: grid; gap: 10px; }
+.proc { display: grid; gap: 7px; text-align: left; width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: #fff; cursor: pointer; font: inherit; color: inherit; }
+.proc:hover { border-color: var(--accent); }
+.proc.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.proc-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+.proc-counts { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; font-weight: 600; }
+.proc-counts .link { margin-left: auto; color: var(--accent-ink); }
+.status-bar { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; background: var(--muted-bg); }
+.status-bar .seg.good { background: var(--good); }
+.status-bar .seg.bad { background: var(--bad); }
+.status-bar .seg.warn { background: #d4a72c; }
+tr.txn-row.good td:first-child { box-shadow: inset 3px 0 0 var(--good); }
+tr.txn-row.bad td { background: #fff7f6; }
+tr.txn-row.bad td:first-child { box-shadow: inset 3px 0 0 var(--bad); }
+.scheme-split table td:first-child { white-space: nowrap; }
+.scheme-split table th, .scheme-split table td { padding: 6px 6px; }
+th.wrap-th { white-space: normal; line-height: 1.15; }
+.scheme-split svg { flex: 0 0 auto; }

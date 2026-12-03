@@ -301,7 +301,11 @@ public class SyntheticDataSeeder {
         String category = CATEGORIES[rnd.nextInt(CATEGORIES.length)];
         boolean card = category.equals("Cards") || category.equals("Cross Border");
         String method = switch (category) {
-            case "Cards", "Cross Border", "EMI" -> rnd.nextBoolean() ? "VISA" : "MASTERCARD";
+            case "Cards", "Cross Border" -> rnd.nextBoolean() ? "VISA" : "MASTERCARD";
+            case "EMI" -> {
+                rnd.nextBoolean();   // keeps the random sequence (and the injected-defect manifest) unchanged
+                yield "RUPAY";
+            }
             case "UPI" -> "UPI";
             case "Netbanking" -> "NETBANKING";
             case "BNPL" -> "BNPL";

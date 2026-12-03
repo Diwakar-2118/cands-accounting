@@ -125,6 +125,19 @@ upiSummaryBdf:
   fileNameDateFormats: [d-MMMM-yyyy, d-MMM-yyyy]
   # sourceFileCategory: <category of UPI MSR / payout files> – CONFIRM how a BDF row links to its source file
 
+# Scheme-wise transaction view. Labels requested for the dashboard; the field and stored values are NOT known yet –
+# confirm them from discovery (e.g. a payment-method / network / category field). Placeholders are treated as unmapped.
+transactionView:
+  schemeGroups:
+    - { label: "Mastercard", field: "<TBD>", values: ["<TBD>"] }
+    - { label: "Visa", field: "<TBD>", values: ["<TBD>"] }
+    - { label: "RuPay", field: "<TBD>", values: ["<TBD>"] }
+    - { label: "UPI", field: "<TBD>", values: ["<TBD>"] }
+    - { label: "BNPL", field: "<TBD>", values: ["<TBD>"] }
+    - { label: "Wallets", field: "<TBD>", values: ["<TBD>"] }
+    - { label: "Cross-border", field: "<TBD>", values: ["<TBD>"] }
+    - { label: "Netbanking", field: "<TBD>", values: ["<TBD>"] }
+
 # --------------------------------------------------------------------------------------------------------- accounting
 accounting:
   ledgerBalanceCategory: LEDGER_BALANCES

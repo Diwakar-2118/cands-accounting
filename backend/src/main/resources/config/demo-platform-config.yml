@@ -208,6 +208,18 @@ transactionRules:
     forbiddenSettlementStatuses: [SETTLED]
     forbiddenPaymentReleaseStatuses: [RELEASED]
 
+# Scheme-wise transaction view (synthetic values). Ordered: the first matching group wins.
+transactionView:
+  schemeGroups:
+    - { label: "Cross-border", field: category, values: ["Cross Border"] }
+    - { label: "Mastercard", field: paymentMethod, values: [MASTERCARD] }
+    - { label: "Visa", field: paymentMethod, values: [VISA] }
+    - { label: "RuPay", field: paymentMethod, values: [RUPAY] }
+    - { label: "UPI", field: paymentMethod, values: [UPI] }
+    - { label: "BNPL", field: paymentMethod, values: [BNPL] }
+    - { label: "Wallets", field: paymentMethod, values: [WALLET] }
+    - { label: "Netbanking", field: paymentMethod, values: [NETBANKING] }
+
 accounting:
   transactionCategory: CS_TRANSACTIONS
   entryCategory: ACCOUNTING_ENTRIES

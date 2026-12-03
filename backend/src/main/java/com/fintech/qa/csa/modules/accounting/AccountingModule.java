@@ -108,7 +108,7 @@ public class AccountingModule implements ValidationModule {
             }
             if (o.eligible() || !entries.isEmpty()) {
                 ctx.storeResult(ACCOUNTING_RESULTS, new Document("transactionId", id)
-                        .append("eligible", o.eligible()).append("defect", defect)
+                        .append("eligible", o.eligible()).append("defect", defect).append("entries", entries.size())
                         .append("expected", o.expected()).append("actual", o.actual()));
             }
         });

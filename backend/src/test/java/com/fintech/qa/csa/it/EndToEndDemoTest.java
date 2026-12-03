@@ -55,6 +55,7 @@ class EndToEndDemoTest {
     @Autowired MongoTemplate app;
     @Autowired MongoClient client;
     @Autowired MockMvc mvc;
+    @Autowired com.fintech.qa.csa.dashboard.TransactionViewService transactionView;
 
     Execution execution;
     Map<String, Long> sourceCountsBefore;
@@ -223,5 +224,39 @@ class EndToEndDemoTest {
             issues.put(r.module.name(), r.blockingIssues);
         }
         assertThat((List<?>) issues.get("SCHEME_SPEC")).anyMatch(s -> s.toString().contains("DEP-03"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void schemeAndProcessorViewAddsUpAndFlagsTransactionsMissingFromAccounting() {
+        Map<String, Object> o = transactionView.overview(execution.id);
+        Map<String, Object> totals = (Map<String, Object>) o.get("totals");
+        long total = ((Number) totals.get("count")).longValue();
+        assertThat(total).isEqualTo(execution.module(ModuleName.TRANSACTION).processed);
+        long byClass = List.of("success", "failed", "pending", "unclassified").stream()
+                .mapToLong(k -> ((Number) totals.get(k)).longValue()).sum();
+        assertThat(byClass).isEqualTo(total);
+        for (String dim : List.of("schemes", "processors")) {
+            List<Map<String, Object>> groups = (List<Map<String, Object>>) o.get(dim);
+            assertThat(groups.stream().mapToLong(g -> ((Number) g.get("count")).longValue()).sum()).as(dim).isEqualTo(total);
+        }
+        List<Map<String, Object>> schemes = (List<Map<String, Object>>) o.get("schemes");
+        assertThat(schemes).extracting(g -> g.get("name")).containsSubsequence(
+                "Cross-border", "Mastercard", "Visa", "RuPay", "UPI", "BNPL", "Wallets", "Netbanking");
+        assertThat(schemes.stream().filter(g -> g.get("name").equals("RuPay")).mapToLong(g -> ((Number) g.get("count")).longValue()).sum()).isPositive();
+        assertThat(o.get("accountingValidated")).isEqualTo(true);
+        assertThat(((Number) totals.get("notInAccounting")).longValue())
+                .isEqualTo(((Number) execution.module(ModuleName.ACCOUNTING).metrics.get("accountingPending")).longValue())
+                .isPositive();
+
+        Map<String, Object> proc = ((List<Map<String, Object>>) o.get("processors")).get(0);
+        Map<String, Object> page = transactionView.list(execution.id, null, (String) proc.get("name"), "FAILED", null, 0, 2000);
+        assertThat(((Number) page.get("total")).longValue()).isEqualTo(((Number) proc.get("failed")).longValue());
+        assertThat((List<Map<String, Object>>) page.get("rows")).allSatisfy(r -> {
+            assertThat(r.get("statusClass")).isEqualTo("FAILED");
+            assertThat(r).doesNotContainKey("cardNumber");
+        });
+        Map<String, Object> missing = transactionView.list(execution.id, null, null, null, "NOT_IN_ACCOUNTING", 0, 2000);
+        assertThat(((Number) missing.get("total")).longValue()).isEqualTo(((Number) totals.get("notInAccounting")).longValue());
     }
 }

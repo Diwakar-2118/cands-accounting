@@ -22,6 +22,8 @@ pipeline {
                 PLATFORM_ANALYST_PASSWORD = credentials('csa-analyst-password')
                 PLATFORM_VIEWER_USER = credentials('csa-viewer-user')
                 PLATFORM_VIEWER_PASSWORD = credentials('csa-viewer-password')
+                UAM_USERNAME = credentials('csa-uam-user')          // UAM login → Bearer token for later APIs
+                UAM_PASSWORD = credentials('csa-uam-password')
                 BUSINESS_DATE = "${params.BUSINESS_DATE}"
             }
             steps { dir('api-tests') { sh 'mvn -B test' } }

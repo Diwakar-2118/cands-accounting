@@ -39,7 +39,18 @@ final class RunReport {
     }
 
     static synchronized void record(String group, String name, String outcome, String message, long durationMs) {
-        SCENARIOS.add(new Scenario(group, name, outcome, message, durationMs));
+        SCENARIOS.add(new Scenario(group, name, outcome, redact(message), durationMs));
+    }
+
+    /** Tokens (JWTs) and password values must never reach the report, even inside an assertion message. */
+    static String redact(String message) {
+        if (message == null) return null;
+        String out = message.replaceAll("eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*", "[REDACTED-TOKEN]");
+        for (String env : new String[] {"UAM_PASSWORD", "PLATFORM_ANALYST_PASSWORD", "PLATFORM_VIEWER_PASSWORD", "PAYMENTS_API_PASSWORD"}) {
+            String secret = System.getenv(env);
+            if (secret != null && !secret.isBlank()) out = out.replace(secret, "[REDACTED]");
+        }
+        return out;
     }
 
     static synchronized void request(String group, String method, String path, int status, long ms, int bytes) {

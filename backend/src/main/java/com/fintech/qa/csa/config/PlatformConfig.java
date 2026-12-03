@@ -25,6 +25,8 @@ public class PlatformConfig {
 
     public TransactionRules transactionRules = new TransactionRules();
     public AccountingConfig accounting = new AccountingConfig();
+    /** Scheme-wise / processor-wise transaction view. Scheme labels come only from these confirmed groups. */
+    public TransactionViewConfig transactionView = new TransactionViewConfig();
     public List<TtCodeRule> ttCodeMaster = new ArrayList<>();
     public InventoryConfig reportInventory = new InventoryConfig();
     public InventoryConfig incomingFileInventory = new InventoryConfig();
@@ -159,6 +161,27 @@ public class PlatformConfig {
         public int entriesPerTransaction = 1;
         /** Reference to the approval (document / version) for traceability. */
         public String source;
+    }
+
+    public static class TransactionViewConfig {
+        /** Ordered; the first group whose logical field holds one of its values gives the transaction's scheme label. */
+        public List<SchemeGroup> schemeGroups = new ArrayList<>();
+
+        public boolean isConfigured() {
+            return schemeGroups.stream().anyMatch(SchemeGroup::isConfigured);
+        }
+    }
+
+    public static class SchemeGroup {
+        public String label;
+        /** Logical field of the transaction category (e.g. paymentMethod, category). */
+        public String field;
+        public List<String> values = new ArrayList<>();
+
+        public boolean isConfigured() {
+            return label != null && field != null && !values.isEmpty() && !CategoryMapping.isPlaceholder(label)
+                    && !CategoryMapping.isPlaceholder(field) && values.stream().noneMatch(CategoryMapping::isPlaceholder);
+        }
     }
 
     public static class AccountingConfig {

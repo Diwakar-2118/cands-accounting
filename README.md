@@ -42,6 +42,7 @@ Results appear on a dashboard with an exception workflow.
 | Scheme Files – Incoming / Outgoing, C&S Reports | Expected vs actual, delay, status, empty files, counts, sequence, regeneration, file-name timestamp, flag vs name, `.ipm` + `.blk` companions |
 | Outgoing File Data | Every eligible record written once with the right amount, plus per-file record-count and control-amount totals |
 | Reconciliation / Settlement | Configurable pairs; settlement fee/tax rules pending |
+| Scheme & Processor Transactions | Transactions per scheme (Mastercard, Visa, RuPay, UPI, BNPL, Wallets, Cross-border, Netbanking – mapped in `transactionView.schemeGroups`) and per processor; click to list them with success / failed status and whether each is in accounting |
 | Accounting & Ledgers | TT code, ledgers, amounts, status, duplicates, orphans, double-entry balance, general ledger, per-ledger statement with roll-forward and carry-forward |
 | Journal Voucher | JV triggered / completed, flag and scheme vs JV name, reused JV names, files without a JV |
 | UPI Summary BDF | BDF generated, file date vs date in the name, processing order, duplicates, files without a BDF |
@@ -87,6 +88,11 @@ cd backend && mvn -B test        # unit + end-to-end (embedded MongoDB, injected
 cd frontend && npm test
 cd api-tests && mvn -B test      # Java + Rest Assured against PLATFORM_API_BASE_URL (default http://localhost:8080)
 ```
+
+The suite first logs in to UAM (`POST /api/uam/auth/login`, base URL `UAM_BASE_URL`, default the QA host) with
+`UAM_USERNAME` / `UAM_PASSWORD` from the environment, and keeps the returned `access_token` in memory. A scenario with
+`bearer: uamToken` sends it as `Authorization: Bearer …`. Tokens and passwords are redacted from the report. Without the
+two variables the login is skipped as NOT CONFIGURED. The UAM host must be reachable from the runner (VPN / allow-list).
 
 The API suite reads its scenarios from `api-tests/src/test/resources/api-scenarios.yml`. It writes
 `target/api-report/index.html`, a run summary with requests, assertions, failures, skips and timings, and

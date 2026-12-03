@@ -117,6 +117,18 @@ class ApiScenarioTest {
             }
             req = req.auth().preemptive().basic(name, pass);
         }
+        String bearer = (String) s.get("bearer");
+        if (bearer != null) {
+            String token = VARS.get(bearer);
+            if (token == null) {
+                Assumptions.abort("NOT CONFIGURED: no token in ${var:" + bearer + "} – the login scenario did not run or did not succeed");
+            }
+            req = req.header("Authorization", "Bearer " + token);
+        }
+        Map<String, Object> headers = (Map<String, Object>) s.get("headers");
+        if (headers != null) {
+            for (Map.Entry<String, Object> h : headers.entrySet()) req = req.header(h.getKey(), resolve(String.valueOf(h.getValue())));
+        }
         if (s.get("body") != null) {
             req = req.contentType(ContentType.JSON).body(resolveDeep(s.get("body")));
         }

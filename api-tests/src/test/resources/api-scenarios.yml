@@ -7,6 +7,7 @@
 #  Payment / Refund / Void / Settlement / Reconciliation / Accounting groups are intentionally empty: no endpoint
 #  path, payload or response contract is invented. Add scenarios once the approved API contracts are supplied.
 #
+#  Auth:         user: <name> (HTTP Basic)  |  bearer: <var> (Authorization: Bearer ${var:<var>}, e.g. the UAM token)
 #  Placeholders: ${env:NAME}  ${var:name} (extracted earlier)  ${businessDate}  ${uuid}
 #  Assertions:   jsonPath equals | notNull | greaterThan | oneOf | contains ;  header contains ;  maxResponseTimeMs
 # =====================================================================================================
@@ -18,12 +19,40 @@ environments:
     users:
       analyst: { userEnv: PLATFORM_ANALYST_USER, passwordEnv: PLATFORM_ANALYST_PASSWORD, defaultUser: analyst, defaultPassword: analyst-demo }
       viewer:  { userEnv: PLATFORM_VIEWER_USER,  passwordEnv: PLATFORM_VIEWER_PASSWORD,  defaultUser: viewer,  defaultPassword: viewer-demo }
+  uam:
+    baseUrlEnv: UAM_BASE_URL
+    defaultBaseUrl: https://ops-uam.testtoucanpay.in   # QA environment; credentials only via UAM_USERNAME / UAM_PASSWORD
   payments:
     baseUrlEnv: PAYMENTS_API_BASE_URL            # no default: real payment APIs need approved access
     users:
       api: { userEnv: PAYMENTS_API_USER, passwordEnv: PAYMENTS_API_PASSWORD }
 
 groups:
+  # ------------------------------------------------------------------ UAM login (runs first; token reused below)
+  # Later APIs send the token with `bearer: uamToken`. The token is kept in memory only and redacted from the report.
+  - name: UAM Authentication
+    environment: uam
+    scenarios:
+      - name: UAM login returns an access token
+        method: POST
+        path: /api/uam/auth/login
+        body:
+          messageID: /api/uam/auth/login
+          requestObject:
+            identifier: "${env:UAM_USERNAME}"
+            password: "${env:UAM_PASSWORD}"
+        expectStatus: 200
+        maxResponseTimeMs: 10000
+        assert:
+          - { jsonPath: success, equals: "true" }
+          - { jsonPath: statusCode, equals: "200" }
+          - { jsonPath: message, equals: "Login Successful" }
+          - { jsonPath: access_token, notNull: true }
+          - { jsonPath: expires_in, greaterThan: 0 }
+          - { jsonPath: responseObject.roleName, notNull: true }
+        extract:
+          uamToken: access_token
+
   # ------------------------------------------------------------------ business APIs (contracts pending)
   - name: Payment API
     environment: payments

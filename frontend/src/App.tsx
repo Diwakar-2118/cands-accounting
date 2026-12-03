@@ -10,6 +10,7 @@ import Lifecycle from './pages/Lifecycle';
 import Executions from './pages/Executions';
 import Setup from './pages/Setup';
 import QaAssist from './pages/QaAssist';
+import SchemeProcessorView from './pages/SchemeProcessorView';
 
 const MeContext = createContext<Me | null>(null);
 export const useMe = () => useContext(MeContext);
@@ -51,6 +52,7 @@ export default function App() {
           <NavLink to="/" end>Dashboard</NavLink>
           <NavLink to="/exceptions">Exceptions</NavLink>
           <NavLink to="/lifecycle">Transaction Lifecycle</NavLink>
+          <NavLink to="/scheme-processor">Scheme &amp; Processor Transactions</NavLink>
           {groups.map((g) => (
             <div key={g}>
               <div className="nav-group">{g}</div>
@@ -84,6 +86,7 @@ export default function App() {
             <Route path="/module/:name" element={<ModulePage />} />
             <Route path="/exceptions" element={<Exceptions />} />
             <Route path="/lifecycle" element={<Lifecycle />} />
+            <Route path="/scheme-processor" element={<SchemeProcessorView />} />
             <Route path="/executions" element={<Executions />} />
             <Route path="/setup" element={<Setup />} />
             <Route path="/qa-assist" element={<QaAssist />} />
