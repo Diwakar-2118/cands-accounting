@@ -60,6 +60,26 @@ public class ExecutionService {
         }
     }
 
+    private com.fintech.qa.csa.configuration.ActiveEnvironment activeEnvironment;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setActiveEnvironment(com.fintech.qa.csa.configuration.ActiveEnvironment a) {
+        this.activeEnvironment = a;
+    }
+
+    private String envCode() {
+        return activeEnvironment == null ? null : activeEnvironment.code();
+    }
+
+    /** Executions of the active environment only (null environment = environment-variable / test setup). */
+    private Criteria envCriteria() {
+        return Criteria.where("environment").is(envCode());
+    }
+
+    public boolean isRunning() {
+        return app.exists(new Query(Criteria.where("status").is(ExecutionStatus.RUNNING)), Execution.class);
+    }
+
     @PreDestroy
     void shutdown() {
         executor.shutdownNow();
@@ -85,6 +105,7 @@ public class ExecutionService {
                 + "-" + UUID.randomUUID().toString().substring(0, 6);
         e.businessDate = businessDate;
         e.trigger = trigger;
+        e.environment = envCode();
         e.triggeredBy = user;
         e.startedAt = Instant.now();
         ReadOnlyMongoGateway.SourceStatus st = gateway.status();
@@ -153,7 +174,7 @@ public class ExecutionService {
     }
 
     public List<Execution> history(int limit) {
-        return app.find(new Query().with(Sort.by(Sort.Direction.DESC, "startedAt")).limit(limit), Execution.class);
+        return app.find(new Query(envCriteria()).with(Sort.by(Sort.Direction.DESC, "startedAt")).limit(limit), Execution.class);
     }
 
     public Execution get(String id) {
@@ -162,12 +183,12 @@ public class ExecutionService {
 
     /** Latest finished execution that contains the given module. */
     public Execution latestWith(ModuleName module) {
-        return app.findOne(new Query(Criteria.where("modules.module").is(module).and("status").ne(ExecutionStatus.RUNNING))
+        return app.findOne(new Query(new Criteria().andOperator(envCriteria(), Criteria.where("modules.module").is(module).and("status").ne(ExecutionStatus.RUNNING)))
                 .with(Sort.by(Sort.Direction.DESC, "startedAt")), Execution.class);
     }
 
     public Execution latest() {
-        return app.findOne(new Query(Criteria.where("status").ne(ExecutionStatus.RUNNING))
+        return app.findOne(new Query(new Criteria().andOperator(envCriteria(), Criteria.where("status").ne(ExecutionStatus.RUNNING)))
                 .with(Sort.by(Sort.Direction.DESC, "startedAt")), Execution.class);
     }
 

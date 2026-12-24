@@ -74,6 +74,15 @@ export function fmtDateTime(iso: string | null | undefined): string {
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute} IST`;
 }
 
+/** "14:05 IST" */
+export function fmtTime(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const p = istParts(d);
+  return `${p.hour}:${p.minute} IST`;
+}
+
 /** Calendar date (yyyy-MM-dd) in India, `daysBack` days before now – the default business date. */
 export function istDate(daysBack = 0, now: Date = new Date()): string {
   const p = istParts(new Date(now.getTime() - daysBack * 86_400_000));

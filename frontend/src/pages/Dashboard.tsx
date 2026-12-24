@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { send } from '../api';
-import { canRun, useMe } from '../App';
+import { canRun, useEnv, useMe } from '../App';
 import { Bars, Card, ErrorBox, Kpi, KpiValue, Status, useApi } from '../components';
-import { fmtDateTime, groupDigits, humanize, istDate } from '../format';
+import { fmtDateTime, fmtTime, groupDigits, humanize, istDate } from '../format';
 import { Dependency, ExecutionSummary, moduleLabel } from '../types';
 import SchemeProcessorSection from './SchemeProcessorView';
+import CandsDetails, { listUrl, RANGES, useCandsSummary } from './CandsLive';
+import ReconOverview from './ReconOverview';
 
 type Overview = {
   configLabel?: string;
@@ -14,11 +16,27 @@ type Overview = {
   execution: ExecutionSummary | null;
   message?: string;
   kpis?: Record<string, KpiValue>;
+  headline?: Record<string, KpiValue>;
   byProcessor?: Record<string, { count: number; failed: number }>;
   byPaymentMethod?: Record<string, { count: number; failed: number }>;
   exceptionsBySeverity?: Record<string, number>;
   exceptionsByModule?: Record<string, number>;
 };
+
+/** Headline cards: [key, label, tone, hint]. Rates are computed on the server from real counts only. */
+const HEADLINE: [string, string, 'good' | 'bad' | 'warn' | 'acc' | 'plain', string][] = [
+  ['approvalRate', 'Approval rate', 'good', 'approved ÷ classified transactions'],
+  ['approved', 'Approved', 'good', 'status classified as success'],
+  ['declined', 'Failed', 'bad', 'status classified as failed'],
+  ['inFlight', 'Pending', 'warn', 'status classified as pending'],
+  ['reconMatchRate', 'Recon match rate', 'plain', 'matched ÷ (matched + missing either side)'],
+  ['accountingCoverage', 'Accounting coverage', 'acc', 'posted ÷ (posted + pending + failed)'],
+  ['reportCompletion', 'Reports delivered', 'plain', 'generated ÷ expected'],
+  ['modulesPassing', 'Modules passing', 'plain', 'modules finished with status SUCCESS'],
+  ['exceptionsTotal', 'Exceptions', 'warn', 'raised in this execution'],
+  ['exceptionsCritical', 'Critical + high', 'bad', 'exceptions needing attention first'],
+  ['exceptionsOpen', 'Open exceptions', 'warn', 'not yet acknowledged or resolved'],
+];
 
 const KPI_GROUPS: { title: string; items: [string, string, boolean?][] }[] = [
   { title: 'Transactions', items: [['totalTransactions', 'Total transactions'], ['totalAmountByCurrency', 'Total amount'], ['duplicateTransactions', 'Duplicate transactions', true]] },
@@ -30,15 +48,21 @@ const KPI_GROUPS: { title: string; items: [string, string, boolean?][] }[] = [
 
 export default function Dashboard() {
   const me = useMe();
+  const env = useEnv();
   const { data, error, reload } = useApi<Overview>('/api/dashboard/overview');
-  const [bd, setBd] = useState(() => istDate(1));
+  const live = !!env.list?.liveSync.enabled;
+  // Live sync re-runs the validation on the server; the dashboard follows it.
+  useEffect(() => {
+    const t = setInterval(reload, live ? 20000 : 60000);
+    return () => clearInterval(t);
+  }, [live]);
   const [running, setRunning] = useState<string | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
 
   const start = async () => {
     setRunError(null);
     try {
-      const e = await send<{ id: string }>('POST', '/api/executions', { businessDate: bd, trigger: 'MANUAL' });
+      const e = await send<{ id: string }>('POST', '/api/executions', { businessDate: istDate(0), trigger: 'MANUAL' });
       setRunning(e.id);
       const poll = setInterval(async () => {
         try {
@@ -58,30 +82,84 @@ export default function Dashboard() {
     }
   };
 
+  const [tab, setTab] = useState<'overview' | 'validation'>('overview');
+  const today = istDate(0);
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(today);
+  const cands = useCandsSummary(from, to);
+  const liveRange = cands.data?.live ?? to >= today;
+
   const ex = data?.execution;
   return (
     <>
-      <div className="topbar">
-        <h1>Validation Dashboard</h1>
-        {canRun(me) && (
+      <div className="recon-top">
+        <div>
+          <h1>
+            Reconciliation
+            {env.list?.activeName && <span className="env-chip">{env.list.activeName}</span>}
+            {liveRange && tab === 'overview' && <span className="live-pill live"><i />Live</span>}
+          </h1>
+          <div className="muted recon-subtitle">
+            C&amp;S → Accounting · {cands.loading ? 'fetching from the C&S application…'
+              : cands.data?.state === 'ERROR' ? 'the C&S application is not answering – retrying every 30 s'
+              : cands.data?.finishedAt ? `all statuses · fetched ${fmtTime(cands.data.finishedAt)}${liveRange ? ' · updates every 30 s' : ''}`
+                : 'live from the C&S application and the accounting database (read-only)'}
+          </div>
+        </div>
+        {tab === 'overview' ? (
+          <span className="filters" style={{ margin: 0, alignItems: 'flex-end' }}>
+            <span className="seg-toggle" role="group" aria-label="Range">
+              {RANGES.map((x) => {
+                const [f, t] = x.range();
+                return <button key={x.label} className={f === from && t === to ? 'on' : ''} onClick={() => { setFrom(f); setTo(t); }}>{x.label}</button>;
+              })}
+            </span>
+            <label>From<input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></label>
+            <label>To<input type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} /></label>
+            <button className="primary" onClick={cands.refresh} disabled={cands.loading}>{cands.loading ? 'Fetching…' : '↻ Refresh'}</button>
+          </span>
+        ) : canRun(me) && (
           <span className="filters" style={{ margin: 0 }}>
-            <label>
-              Business date
-              <input type="date" value={bd} onChange={(e) => setBd(e.target.value)} />
-            </label>
             <button className="primary" onClick={start} disabled={!!running}>
-              {running ? 'Running…' : 'Run validation'}
+              {running ? 'Running…' : 'Run validation (today)'}
             </button>
           </span>
         )}
       </div>
+      <nav className="recon-tabs">
+        <button className={tab === 'overview' ? 'on' : ''} onClick={() => setTab('overview')}>Overview</button>
+        <Link to={listUrl(from, to, {})}>Transactions</Link>
+        <Link to={listUrl(from, to, { accounting: 'NOT_IN' })}>Discrepancies</Link>
+        <Link to="/accounting-ledger">Accounting ledger</Link>
+        <Link to="/exceptions">Exceptions</Link>
+        <button className={tab === 'validation' ? 'on' : ''} onClick={() => setTab('validation')}>Validation run</button>
+      </nav>
+
+      {tab === 'overview' && (
+        <>
+          <ErrorBox error={cands.error || (cands.data?.state === 'ERROR' ? cands.data.error ?? 'Fetch failed' : null)} />
+          {cands.loading && !cands.data?.result && <div className="loading-bar"><i /></div>}
+          <div style={{ opacity: cands.loading ? 0.55 : 1, transition: 'opacity .2s' }}>
+            {cands.data?.state === 'ERROR' && !cands.data.result && (
+              <div className="card muted">
+                The overview fills in as soon as the C&amp;S application answers again. Accounting entries can still be checked in the{' '}
+                <Link to={`/accounting-ledger?from=${from}&to=${to}`}>Accounting ledger</Link>.
+              </div>
+            )}
+            <ReconOverview data={cands.data} />
+            <CandsDetails data={cands.data} />
+          </div>
+        </>
+      )}
+
+      {tab === 'validation' && <>
       {data?.configLabel && <div className="banner">Configuration: {data.configLabel}</div>}
       <ErrorBox error={error || runError} />
       {data && !ex && <div className="card">{data.message}</div>}
       {ex && (
         <Card
           title={<>Execution {ex.id}</>}
-          sub={`business date ${ex.businessDate} · ${ex.trigger} by ${ex.triggeredBy} · ${fmtDateTime(ex.startedAt)}`}
+          sub={`business date ${ex.businessDate} · ${humanize(ex.trigger)} by ${ex.triggeredBy} · ${fmtDateTime(ex.startedAt)}`}
           actions={<Status value={ex.status} />}
         >
           <div className="grid kpis">
@@ -96,6 +174,21 @@ export default function Dashboard() {
             </div>
           </div>
         </Card>
+      )}
+      {ex && data?.headline && (
+        <div className="headline">
+          {HEADLINE.map(([k, label, tone, hint]) => {
+            const v = data.headline?.[k]?.value;
+            const shown = v === null || v === undefined ? '—' : typeof v === 'number' ? groupDigits(v) : String(v);
+            return (
+              <div key={k} className={`hl ${tone}`} title={data.headline?.[k]?.reason ?? hint}>
+                <div className="hl-label">{label}</div>
+                <div className="hl-value">{shown}</div>
+                <div className="hl-hint">{v === null || v === undefined ? data.headline?.[k]?.reason ?? 'module not run' : hint}</div>
+              </div>
+            );
+          })}
+        </div>
       )}
       {ex && <SchemeProcessorSection executionId={ex.id} />}
       {ex &&
@@ -169,6 +262,7 @@ export default function Dashboard() {
           </Card>
         </div>
       )}
+      </>}
     </>
   );
 }

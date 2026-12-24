@@ -101,9 +101,10 @@ public class ApiController {
     }
 
     @GetMapping("/discovery")
-    public Map<String, Object> discover(@RequestParam(defaultValue = "200") int sampleSize, Principal p) {
-        audit.record(p.getName(), "DISCOVERY", null, Map.of("sampleSize", sampleSize));
-        return discovery.discover(Math.min(Math.max(sampleSize, 1), 1000), true);
+    public Map<String, Object> discover(@RequestParam(defaultValue = "200") int sampleSize,
+                                        @RequestParam(required = false) String database, Principal p) {
+        audit.record(p.getName(), "DISCOVERY", null, Map.of("sampleSize", sampleSize, "database", database == null ? "" : database));
+        return discovery.discover(Math.min(Math.max(sampleSize, 1), 1000), true, database);
     }
 
     @GetMapping("/config")

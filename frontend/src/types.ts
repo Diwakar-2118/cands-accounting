@@ -81,10 +81,10 @@ export type ExceptionRow = {
 
 export type Me = { username: string; roles: string[] };
 
-export const MODULES: { key: string; label: string; group: string }[] = [
-  { key: 'TRANSACTION', label: 'C&S Transactions', group: 'Transactions' },
-  { key: 'SCHEME_SPEC', label: 'Scheme Spec Validation', group: 'Scheme' },
-  { key: 'AUTH_CLEARING', label: 'Authorization ↔ Clearing', group: 'Scheme' },
+export const MODULES: { key: string; label: string; group: string; hidden?: boolean }[] = [
+  { key: 'TRANSACTION', label: 'C&S Transactions', group: 'Transactions', hidden: true },
+  { key: 'SCHEME_SPEC', label: 'Scheme Spec Validation', group: 'Scheme', hidden: true },
+  { key: 'AUTH_CLEARING', label: 'Authorization ↔ Clearing', group: 'Scheme', hidden: true },
   { key: 'INCOMING_FILES', label: 'Scheme Files – Incoming', group: 'Files & Reports' },
   { key: 'OUTGOING_FILES', label: 'Scheme Files – Outgoing', group: 'Files & Reports' },
   { key: 'OUTGOING_FILE_DATA', label: 'Outgoing File Data', group: 'Files & Reports' },

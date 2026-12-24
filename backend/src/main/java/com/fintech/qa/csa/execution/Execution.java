@@ -14,6 +14,8 @@ public class Execution {
     @Id
     public String id;
     public LocalDate businessDate;
+    /** Environment code (QA, UAT, …) the execution read from; null when configured by environment variables. */
+    public String environment;
     public String trigger;
     public String triggeredBy;
     public String dataSource;

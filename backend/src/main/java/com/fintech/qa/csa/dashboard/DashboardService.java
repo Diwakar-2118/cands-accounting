@@ -104,6 +104,7 @@ public class DashboardService {
         ModuleRun ofd = e.module(ModuleName.OUTGOING_FILE_DATA);
         k.put("outgoingRecordsMissing", kpi(ofd, pairCount(ofd, "MISSING_IN_RIGHT")));
         out.put("kpis", k);
+        out.put("headline", headline(e, txn, rec, acc, rep));
         out.put("byProcessor", txn == null ? null : txn.metrics.get("byProcessor"));
         out.put("byPaymentMethod", txn == null ? null : txn.metrics.get("byPaymentMethod"));
         out.put("byCategory", txn == null ? null : txn.metrics.get("byCategory"));
@@ -121,6 +122,7 @@ public class DashboardService {
         s.put("businessDate", e.businessDate);
         s.put("status", e.status);
         s.put("trigger", e.trigger);
+        s.put("environment", e.environment);
         s.put("triggeredBy", e.triggeredBy);
         s.put("dataSource", e.dataSource);
         s.put("configLabel", e.configLabel);
@@ -148,6 +150,47 @@ public class DashboardService {
         }
         s.put("modules", mods);
         return s;
+    }
+
+    /** Headline cards: rates computed only from real counts; null (shown as "—") when a module did not run. */
+    private Map<String, Object> headline(Execution e, ModuleRun txn, ModuleRun rec, ModuleRun acc, ModuleRun rep) {
+        Map<String, Object> h = new LinkedHashMap<>();
+        Map<?, ?> classes = txn == null || !(txn.metrics.get("statusClasses") instanceof Map<?, ?> m) ? null : m;
+        Long approved = classes == null ? null : num(classes.get("SUCCESS"));
+        Long failed = classes == null ? null : num(classes.get("FAILED"));
+        Long pending = classes == null ? null : num(classes.get("PENDING"));
+        h.put("approved", kpi(txn, approved));
+        h.put("declined", kpi(txn, failed));
+        h.put("inFlight", kpi(txn, pending));
+        h.put("approvalRate", kpi(txn, rate(approved, sum(approved, sum(failed, pending)))));
+        Long matched = pairCount(rec, "MATCHED");
+        Long unmatched = sum(pairCount(rec, "MISSING_IN_RIGHT"), pairCount(rec, "MISSING_IN_LEFT"));
+        h.put("reconMatchRate", kpi(rec, rate(matched, sum(matched, unmatched))));
+        Long accDone = acc == null ? null : num(acc.metrics.get("accountingCompleted"));
+        Long accPending = acc == null ? null : num(acc.metrics.get("accountingPending"));
+        Long accFailed = acc == null ? null : num(acc.metrics.get("accountingFailed"));
+        h.put("accountingCoverage", kpi(acc, rate(accDone, sum(accDone, sum(accPending, accFailed)))));
+        Map<String, Object> rt = totals(rep);
+        h.put("reportCompletion", kpi(rep, rate(num(rt.get("generated")), num(rt.get("expected")))));
+        Map<String, Long> sev = exceptions.countBy(e.id, "severity");
+        Map<String, Long> st = exceptions.countBy(e.id, "status");
+        long total = sev.values().stream().mapToLong(Long::longValue).sum();
+        h.put("exceptionsTotal", Map.of("value", total));
+        h.put("exceptionsCritical", Map.of("value", sev.getOrDefault("CRITICAL", 0L) + sev.getOrDefault("HIGH", 0L)));
+        h.put("exceptionsOpen", Map.of("value", st.getOrDefault("OPEN", 0L)));
+        long passed = e.modules.stream().filter(m -> "SUCCESS".equals(String.valueOf(m.status))).count();
+        h.put("modulesPassing", Map.of("value", passed + " / " + e.modules.size()));
+        return h;
+    }
+
+    private static Long num(Object o) {
+        return o instanceof Number n ? n.longValue() : null;
+    }
+
+    /** "97.4%"; null when either side is unknown or the denominator is zero. */
+    private static String rate(Long part, Long whole) {
+        if (part == null || whole == null || whole == 0) return null;
+        return java.math.BigDecimal.valueOf(part * 100.0 / whole).setScale(1, java.math.RoundingMode.HALF_UP).toPlainString() + "%";
     }
 
     private static Map<String, Object> kpi(ModuleRun run, Object value) {

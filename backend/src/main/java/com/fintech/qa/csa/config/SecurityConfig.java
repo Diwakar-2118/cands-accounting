@@ -63,8 +63,12 @@ public class SecurityConfig {
                 .csrf(c -> c.disable()) // stateless HTTP Basic API, no cookies issued
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
-                        .requestMatchers("/actuator/health", "/", "/index.html", "/assets/**", "/favicon.svg").permitAll()
+                        .requestMatchers("/actuator/health", "/", "/index.html", "/assets/**", "/brand/**", "/favicon.svg").permitAll()
+                        // browser routes of the React app: they only return index.html (see SpaForwardController)
+                        .requestMatchers(HttpMethod.GET, "/login", "/module/**", "/cands-transactions", "/cands-transactions/view", "/payments", "/accounting-ledger", "/accounting-entry",
+                                "/exceptions", "/lifecycle", "/scheme-processor", "/executions", "/setup", "/qa-assist").permitAll()
                         .requestMatchers("/api/discovery", "/api/config/reload", "/api/audit", "/api/configuration/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/environments/*/activate").hasAnyRole("QA_ANALYST", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/executions").hasAnyRole("QA_ANALYST", "ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/exceptions/**").hasAnyRole("QA_ANALYST", "ADMIN")
                         .requestMatchers("/api/exceptions/export").hasAnyRole("QA_ANALYST", "ADMIN")

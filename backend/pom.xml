@@ -23,6 +23,11 @@
   </properties>
 
   <dependencies>
+    <!-- C&S / UAM API client: tries every address of a host name (version managed by Spring Boot) -->
+    <dependency>
+      <groupId>org.apache.httpcomponents.client5</groupId>
+      <artifactId>httpclient5</artifactId>
+    </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>

@@ -37,6 +37,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -288,5 +289,36 @@ class EndToEndDemoTest {
         // The demo mapping comes from a file, so the page must refuse to overwrite it.
         mvc.perform(put("/api/configuration/mapping").with(httpBasic("admin", "admin-demo")).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"yaml\":\"label: x\"}")).andExpect(status().isConflict());
+    }
+
+    @Test
+    void environmentsAreListedForEveryoneEditableByAdminsAndNeverEchoSecrets() throws Exception {
+        mvc.perform(put("/api/configuration/environments/qa").with(httpBasic("analyst", "analyst-demo"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"QA\"}")).andExpect(status().isForbidden());
+        mvc.perform(put("/api/configuration/environments/qa").with(httpBasic("admin", "admin-demo")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"QA\",\"uri\":\"mongodb://127.0.0.1:1/qa_db\",\"liveSync\":true,\"liveSyncMinutes\":5,"
+                                + "\"urls\":[{\"label\":\"Portal\",\"url\":\"https://qa.example.test\"}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("QA"))
+                .andExpect(jsonPath("$.liveSyncMinutes").value(5))
+                .andExpect(jsonPath("$.password").doesNotExist());
+        mvc.perform(get("/api/environments").with(httpBasic("analyst", "analyst-demo"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.environments[?(@.code=='QA')].urls[0].url").value("https://qa.example.test"))
+                .andExpect(jsonPath("$.environments[0].uri").doesNotExist());
+        // Not a web address -> 400; bad connection string -> ok=false without echoing the secret.
+        mvc.perform(put("/api/configuration/environments/QA").with(httpBasic("admin", "admin-demo")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"urls\":[{\"label\":\"x\",\"url\":\"javascript:alert(1)\"}]}")).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/configuration/environments/QA/test").with(httpBasic("admin", "admin-demo")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"uri\":\"not-a-mongo-uri\",\"password\":\"s3cret\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.ok").value(false))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("s3cret"))));
+        mvc.perform(post("/api/environments/QA/activate").with(httpBasic("viewer", "viewer-demo"))).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/configuration/environments/QA").with(httpBasic("admin", "admin-demo"))).andExpect(status().isOk());
+        // C&S API counts: nothing is called while no environment with API settings is active.
+        mvc.perform(get("/api/cands-api/summary?from=2026-11-18&to=2026-11-18").with(httpBasic("viewer", "viewer-demo")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.state").value("NOT_CONFIGURED"));
+        mvc.perform(get("/api/cands-api/transactions?from=2026-11-18&to=2026-11-18&platform=PAYU").with(httpBasic("viewer", "viewer-demo")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.state").value("NOT_CONFIGURED"))
+                .andExpect(jsonPath("$.total").value(0));
     }
 }

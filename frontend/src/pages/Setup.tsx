@@ -4,30 +4,9 @@ import { isAdmin, useMe } from '../App';
 import { Card, ErrorBox, Status, useApi } from '../components';
 import { fmtDateTime, groupDigits } from '../format';
 import { Dependency } from '../types';
+import EnvironmentsSection from './Environments';
 
 type SourceStatus = { configured: boolean; reachable: boolean; database?: string; redactedUri?: string; latencyMs?: number; problem?: string };
-type SourceView = {
-  origin?: string | null;
-  note?: string | null;
-  uri?: string | null;
-  database?: string | null;
-  username?: string | null;
-  authSource?: string | null;
-  passwordSet: boolean;
-  secretKeyConfigured: boolean;
-  status: SourceStatus;
-};
-type Probe = {
-  ok: boolean;
-  problem?: string;
-  latencyMs?: number;
-  collectionCount?: number;
-  collections?: string[];
-  roles?: string[];
-  readOnlyUser?: boolean;
-  warnings?: string[];
-  applied?: boolean;
-};
 type CategorySummary = { category: string; collection: string | null; configured: boolean; fields: number; unmappedFields: number };
 type Summary = { label?: string; businessTimezone?: string; categories: CategorySummary[]; ttCodeRules: number; schemeGroupsConfigured: boolean };
 type MappingView = {
@@ -55,7 +34,7 @@ export default function Configuration() {
         <h1>Configuration</h1>
         <span className="muted">All times are shown in Indian Standard Time (IST)</span>
       </div>
-      {admin ? <SourceSection /> : <SourceStatusOnly />}
+      {admin ? <EnvironmentsSection /> : <SourceStatusOnly />}
       {admin && <MappingSection />}
       {admin && <DiscoverySection />}
       <DependencySection />
@@ -76,89 +55,6 @@ function SourceStatusOnly() {
   );
 }
 
-function SourceSection() {
-  const { data, error, reload } = useApi<SourceView>('/api/configuration/source');
-  const [form, setForm] = useState({ uri: '', database: '', username: '', password: '', authSource: 'admin' });
-  const [probe, setProbe] = useState<Probe | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (data) {
-      setForm((f) => ({ ...f, database: data.database ?? '', username: data.username ?? '', authSource: data.authSource ?? 'admin' }));
-    }
-  }, [data]);
-
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
-  const run = async (kind: 'test' | 'apply') => {
-    setBusy(kind);
-    setErr(null);
-    try {
-      const r = kind === 'test'
-        ? await send<Probe>('POST', '/api/configuration/source/test', form)
-        : await send<Probe>('PUT', '/api/configuration/source', form);
-      setProbe(r);
-      if (kind === 'apply' && r.applied) {
-        setForm((f) => ({ ...f, password: '', uri: '' }));
-        reload();
-      }
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const st = data?.status;
-  return (
-    <Card
-      title="1. C&S source database (read-only)"
-      sub={data?.origin ? `set from ${data.origin}` : 'not connected'}
-      actions={<Status value={st?.reachable ? 'SATISFIED' : 'MISSING'} />}
-    >
-      <ErrorBox error={error || err} />
-      <p style={{ marginTop: 0 }}>
-        {st?.reachable
-          ? <>Connected to <b>{st.database}</b> ({st.latencyMs} ms) · <span className="mono">{data?.uri}</span></>
-          : <>Not connected – {st?.problem ?? 'enter the connection below'}</>}
-      </p>
-      {data?.note && <div className="banner">{data.note}</div>}
-      <div className="form-grid">
-        <label>Connection string<input value={form.uri} onChange={set('uri')} placeholder={data?.uri ? `${data.uri} (leave empty to keep)` : 'mongodb+srv://host/…'} autoComplete="off" /></label>
-        <label>Database<input value={form.database} onChange={set('database')} placeholder="C&S database name" /></label>
-        <label>Username<input value={form.username} onChange={set('username')} placeholder="read-only user" autoComplete="off" /></label>
-        <label>Password<input type="password" value={form.password} onChange={set('password')} placeholder={data?.passwordSet ? '•••••• (leave empty to keep)' : ''} autoComplete="new-password" /></label>
-        <label>Auth database<input value={form.authSource} onChange={set('authSource')} /></label>
-      </div>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', margin: '10px 0' }}>
-        <button onClick={() => run('test')} disabled={!!busy}>{busy === 'test' ? 'Testing…' : 'Test connection'}</button>
-        <button className="primary" onClick={() => run('apply')} disabled={!!busy}>{busy === 'apply' ? 'Applying…' : 'Save & connect'}</button>
-        <span className="muted" style={{ fontSize: 12 }}>
-          The platform only reads this database. Use a user with the <b>read</b> role only.
-          {data && !data.secretKeyConfigured && ' Passwords are not saved to disk unless PLATFORM_SECRET_KEY is set.'}
-        </span>
-      </div>
-      {probe && (
-        <div className={`probe ${probe.ok ? 'ok' : 'bad'}`}>
-          {probe.ok ? (
-            <>
-              <b>{probe.applied ? '✓ Connected and saved' : '✓ Connection works'}</b> · {probe.latencyMs} ms · {groupDigits(probe.collectionCount ?? 0)} collections
-              {probe.roles && probe.roles.length > 0 && <> · roles: <span className="mono">{probe.roles.join(', ')}</span></>}
-              {probe.readOnlyUser && <span className="badge good" style={{ marginLeft: 8 }}>✓ read-only user</span>}
-            </>
-          ) : (
-            <b>✕ {probe.problem}</b>
-          )}
-          {probe.warnings?.map((w) => <div key={w} className="txt-bad" style={{ marginTop: 4 }}>⚠ {w}</div>)}
-          {probe.collections && probe.collections.length > 0 && (
-            <div className="chips">{probe.collections.map((c) => <span key={c} className="chip mono">{c}</span>)}</div>
-          )}
-        </div>
-      )}
-    </Card>
-  );
-}
-
 // ---------------------------------------------------------------------------------------------- mapping
 
 function MappingSection() {
@@ -168,6 +64,7 @@ function MappingSection() {
   const [result, setResult] = useState<Validation | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     if (data && !dirty) setYaml(data.yaml ?? '');
@@ -182,6 +79,7 @@ function MappingSection() {
       setResult(r);
       if (kind === 'save' && r.valid) {
         setDirty(false);
+        setEditing(false);
         setComment('');
         reload();
       }
@@ -199,12 +97,18 @@ function MappingSection() {
     }
   };
 
+  const cancelEdit = () => { setEditing(false); setDirty(false); setResult(null); setComment(''); setYaml(data?.yaml ?? ''); };
   const summary = result?.summary ?? data?.summary;
   return (
     <Card
       title="2. Data mapping"
       sub={data?.origin ? `active: ${data.origin}` : 'no mapping yet – every module reports NOT CONFIGURED'}
-      actions={data?.loadedAt ? <span className="muted" style={{ fontSize: 12 }}>loaded {fmtDateTime(data.loadedAt)}</span> : undefined}
+      actions={
+        <span style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          {data?.loadedAt && <span className="muted" style={{ fontSize: 12 }}>loaded {fmtDateTime(data.loadedAt)}</span>}
+          {data?.editable && !editing && <button className="primary" onClick={() => setEditing(true)}>✎ Edit</button>}
+        </span>
+      }
     >
       <ErrorBox error={error || err} />
       <p className="muted" style={{ marginTop: 0 }}>
@@ -217,16 +121,17 @@ function MappingSection() {
         className="yaml"
         spellCheck={false}
         value={yaml}
-        readOnly={!data?.editable}
+        readOnly={!data?.editable || !editing}
         onChange={(e) => { setYaml(e.target.value); setDirty(true); setResult(null); }}
         placeholder="Load the template to start"
       />
-      {data?.editable && (
+      {data?.editable && editing && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', margin: '10px 0' }}>
           <button onClick={loadTemplate}>Load template</button>
           <button onClick={() => act('validate')} disabled={!yaml.trim()}>Validate</button>
           <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="What changed (optional)" style={{ flex: '1 1 220px' }} />
           <button className="primary" onClick={() => act('save')} disabled={!yaml.trim()}>Save as new version</button>
+          <button onClick={cancelEdit}>Cancel</button>
           {dirty && <span className="muted" style={{ fontSize: 12 }}>unsaved changes</span>}
         </div>
       )}

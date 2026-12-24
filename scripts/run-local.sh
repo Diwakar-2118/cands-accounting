@@ -25,7 +25,7 @@ if [ ! -f "$RUN/.env" ]; then
   [ -n "$HASH" ] || { echo "Could not create the password hash (needs JDK 17 jshell and a Maven build)"; exit 1; }
   cat > "$RUN/.env" <<EOF
 APP_MONGODB_URI='mongodb://127.0.0.1:27017/cs_validation_app'
-PLATFORM_ADMIN_USER='admin'
+PLATFORM_ADMIN_USER='${ADMIN_EMAIL:-admin@localhost}'
 PLATFORM_ADMIN_PASSWORD_HASH='{bcrypt}$HASH'
 PLATFORM_SECRET_KEY='$KEY'
 PLATFORM_SCHEDULE_ZONE='Asia/Kolkata'
@@ -47,5 +47,5 @@ fi
 # ---------------------------------------------------------------- platform (live profile = real data)
 JAR="$ROOT/backend/target/cs-accounting-validation-0.1.0-SNAPSHOT.jar"
 [ -f "$JAR" ] || (cd "$ROOT/frontend" && npm ci && npm run build && cd "$ROOT/backend" && mvn -B -q package -DskipTests)
-echo "Open http://localhost:${PORT:-8080}  (user: admin, password in local-run/admin-password.txt)"
+echo "Open http://localhost:${PORT:-8080}  (email: the PLATFORM_ADMIN_USER in local-run/.env, password in local-run/admin-password.txt)"
 exec java -jar "$JAR" --spring.profiles.active=live

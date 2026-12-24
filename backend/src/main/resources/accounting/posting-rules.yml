@@ -1,0 +1,65 @@
+# Accounting posting rules: which ledger each accounting entry category is debited / credited to.
+# Supplied by the user (accounting entry tables) on 2026-12-24. Do not add or change ledger names without a new table.
+#
+# category  = the accounting entry description exactly as posted (ae018), e.g. "PC Transaction Completed".
+# debit / credit = ledger names; an empty side means the category posts only one leg. Such a category is part of a
+#   compound entry and is balanced together with the nearest category above it that has both legs (see "group").
+# A rule with "alternatives" lists ledgers the table gives as "A / B".
+# flag = a note from the source table (e.g. rows highlighted red there) – shown on screen, still checked.
+
+platforms:
+  - code: PC
+    name: PhiCommerce
+    candsPlatform: PHI_COM        # C&S platformType assumed to be PhiCommerce – confirm
+    source: "PhiCommerce accounting entries table, supplied 2026-12-24"
+    rules:
+      - { ttCode: PC001, category: "PC Transaction Completed", debit: "Sundry Suspense Merchant Acquiring_PC", credit: "Sundry Suspense Merchant Payable_PC" }
+      - { ttCode: PC002, category: "PC Transaction Void", debit: "Sundry Suspense Merchant Payable_PC", credit: "Sundry Suspense Merchant Acquiring_PC" }
+      - { ttCode: PC003, category: "PC Settlement — Net Amount", debit: "Bank Balance Escrow_PC", credit: "Sundry Suspense Merchant Acquiring_PC" }
+      - { ttCode: PC004, category: "PC Settlement — Deductions", debit: "PhiCommerce Settlement Deduction Clearing_PC", credit: "Sundry Suspense Merchant Acquiring_PC" }
+      - { ttCode: PC005, category: "PC Settlement — Acquiring Expense", debit: "PhiCommerce Acquiring Expense_PC", credit: "PhiCommerce Settlement Deduction Clearing_PC" }
+      - { ttCode: PC006, category: "PC Settlement — GST Receivable", debit: "Input GST Receivable_PC", credit: "PhiCommerce Settlement Deduction Clearing_PC" }
+      - { ttCode: PC007, category: "PC Revenue — Merchant Payable", debit: "Sundry Suspense Merchant Payable_PC", credit: "Merchant Payable Account_PC" }
+      - { ttCode: PC008, category: "PC Revenue — Platform Fee", debit: "", credit: "Platform Fee_PC" }
+      - { ttCode: PC009, category: "PC Revenue — Instant Settlement Fee", debit: "", credit: "MCA Instant Settlement Fee_PC" }
+      - { ttCode: PC010, category: "PC Revenue — Output GST", debit: "", credit: "Tax Collection_PC" }
+      - { ttCode: PC011, category: "PC Merchant Settlement", debit: "Merchant Payable Account_PC", credit: "Bank Balance Escrow_PC" }
+      - { ttCode: PC012, category: "PC Partner Commission — Recognition", debit: "Partner Commission Expense_PC", credit: "Partner Payable_PC" }
+      - { ttCode: PC013, category: "PC Partner Commission — Payment", debit: "Partner Payable_PC", credit: "Bank Balance Current Account_PC / Bank Balance Escrow_PC" }
+      - { ttCode: PC014, category: "PC Refund Case 1 — Deducted from Payable", debit: "Merchant Payable Account_PC", credit: "Refund Payable Account_PC" }
+      - { ttCode: PC015, category: "PC Refund Case 1 — Refund Confirmed", debit: "Refund Payable Account_PC", credit: "", incomplete: true,
+          flag: "Credit ledger not in the supplied table (row was cut off) – please supply" }
+
+  - code: PU
+    name: PayU
+    candsPlatform: PAYU
+    source: "PayU accounting entries table, supplied 2026-12-24"
+    rules:
+      - { ttCode: PU001, category: "PU Transaction Completed", debit: "Sundry Suspense Merchant Acquiring_PU", credit: "Sundry Suspense Merchant Payable_PU" }
+      - { ttCode: PU002, category: "PU Transaction Void", debit: "Sundry Suspense Merchant Payable_PU", credit: "Sundry Suspense Merchant Acquiring_PU" }
+      - { ttCode: PU003, category: "PU Settlement — Net Amount", debit: "Bank Balance Escrow_PU", credit: "Sundry Suspense Merchant Acquiring_PU" }
+      - { ttCode: PU004, category: "PU Settlement — Acquiring Expense", debit: "PayU Acquiring Expense_PU", credit: "" }
+      - { ttCode: PU005, category: "PU Settlement — GST Receivable", debit: "Input GST Receivable_PU", credit: "" }
+      - { ttCode: PU006, category: "PU Revenue — Merchant Payable", debit: "Sundry Suspense Merchant Payable_PU", credit: "Merchant Payable Account_PU" }
+      - { ttCode: PU007, category: "PU Revenue — Platform Fee", debit: "", credit: "Platform Fee_PU" }
+      - { ttCode: PU008, category: "PU Revenue — Instant Settlement Fee", debit: "", credit: "MCA Instant Settlement Fee_PU" }
+      - { ttCode: PU009, category: "PU Revenue — Tax Collection", debit: "", credit: "Tax Collection_PU" }
+      - { ttCode: PU010, category: "PU Merchant Settlement", debit: "Merchant Payable Account_PU", credit: "Bank Balance Escrow_PU" }
+      - { ttCode: PU011, category: "PU Partner Commission", debit: "Partner Commission Expense_PU", credit: "Partner Payable_PU" }
+      - { ttCode: PU012, category: "PU Partner Commission Payout", debit: "Partner Payable_PU", credit: "Bank_Balance_Current_Account / Bank_Balance_Escrow",
+          flag: "Highlighted red in the source table – confirm" }
+      - { ttCode: PU013, category: "PU Refund Adjustment", debit: "Merchant Payable Account_PU", credit: "Refund Payable Account_PU" }
+      - { ttCode: PU014, category: "PU Refund Settlement", debit: "Refund Payable Account_PU", credit: "Sundry Suspense Merchant Acquiring_PU" }
+      - { ttCode: PU015, category: "PU Refund Recoverable", debit: "Merchant Refund Receivable_PU", credit: "Sundry Suspense Merchant Acquiring_PU" }
+      - { ttCode: PU016, category: "PU Refund Recovery", debit: "Bank Balance Current Account_PU", credit: "Merchant Refund Receivable_PU" }
+      - { ttCode: PU017, category: "PU Refund Hold", debit: "Merchant Payable Account_PU", credit: "Merchant Refund Hold_PU",
+          flag: "Highlighted red in the source table – confirm" }
+      - { ttCode: PU018, category: "PU PayU Charges — Expense", debit: "PayU Acquiring Expense_PU", credit: "Partner Payable_PU" }
+      - { ttCode: PU019, category: "PU PayU Charges — GST", debit: "Input GST Receivable_PU", credit: "" }
+
+# Ledgers without a TT-code table: which entry descriptions post to them, per side.
+ledgers:
+  - name: "Sundry Suspense Merchant Acquiring"
+    source: "SMART_PAY card ledger as named by the user on 2026-12-04; matches the Accounting Entry screen of 2026-12-24"
+    debit: ["Approved Transaction"]
+    credit: ["Purchase/Sale Transactions - Outgoing", "Void"]

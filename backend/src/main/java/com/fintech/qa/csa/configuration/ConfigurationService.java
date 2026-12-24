@@ -52,6 +52,8 @@ public class ConfigurationService {
     private final SecretCipher cipher = SecretCipher.fromEnvironment();
     private volatile String sourceOrigin;
     private volatile String sourceNote;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ActiveEnvironment active;
 
     public ConfigurationService(MongoTemplate app, PlatformConfigLoader loader, ReadOnlyMongoGateway gateway,
                                 PlatformProperties properties, AuditService audit) {
@@ -71,6 +73,7 @@ public class ConfigurationService {
     // ------------------------------------------------------------------------------------------------ startup
 
     @EventListener(ApplicationReadyEvent.class)
+    @org.springframework.core.annotation.Order(0)
     public void restoreSavedConfiguration() {
         PlatformProperties.Source env = properties.getSource();
         boolean envSource = env.isUseApplicationClient() || (env.getUri() != null && !env.getUri().isBlank());
@@ -103,7 +106,8 @@ public class ConfigurationService {
     public Map<String, Object> source() {
         PlatformProperties.Source s = gateway.settings();
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("origin", gateway.isConfigured() ? sourceOrigin : null);
+        out.put("origin", gateway.isConfigured() ? (active != null && active.code() != null ? "Environment " + active.name() + " (" + active.code() + ")" : sourceOrigin) : null);
+        out.put("environment", active == null ? null : active.code());
         out.put("note", sourceNote);
         out.put("uri", ReadOnlyMongoGateway.redact(s.getUri()));
         out.put("database", s.getDatabase());

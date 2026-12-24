@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 520" role="img" aria-label="Toucan illustration">
+  <defs>
+    <linearGradient id="beak" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffb21c"/>
+      <stop offset="0.55" stop-color="#f26b1d"/>
+      <stop offset="1" stop-color="#d9480f"/>
+    </linearGradient>
+    <linearGradient id="beakLow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f7a21b"/>
+      <stop offset="1" stop-color="#e0560f"/>
+    </linearGradient>
+    <radialGradient id="body" cx="0.4" cy="0.35" r="0.75">
+      <stop offset="0" stop-color="#2b2f35"/>
+      <stop offset="1" stop-color="#0d0f12"/>
+    </radialGradient>
+    <linearGradient id="branch" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5a3b23"/>
+      <stop offset="1" stop-color="#7a5232"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6fbf4a"/>
+      <stop offset="1" stop-color="#2f7d32"/>
+    </linearGradient>
+  </defs>
+
+  <!-- tail -->
+  <path d="M120 380 C 95 430, 85 470, 70 515 L 115 515 C 125 470, 140 430, 160 395 Z" fill="#0d0f12"/>
+  <!-- body -->
+  <path d="M150 170 C 85 190, 70 290, 100 360 C 120 405, 175 420, 215 395 C 250 372, 262 320, 255 270 C 248 215, 215 160, 150 170 Z" fill="url(#body)"/>
+  <!-- wing -->
+  <path d="M120 240 C 95 290, 105 350, 150 385 C 175 400, 205 395, 215 380 C 175 360, 150 320, 140 270 Z" fill="#000" opacity="0.55"/>
+  <path d="M150 300 C 160 330, 180 352, 205 365" stroke="#3a3f46" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <!-- white throat / bib -->
+  <path d="M190 150 C 160 160, 150 205, 165 245 C 180 280, 225 290, 245 262 C 262 238, 258 190, 240 165 C 228 150, 208 145, 190 150 Z" fill="#fbf6e4"/>
+  <path d="M168 248 C 185 272, 222 284, 244 262 C 236 280, 214 292, 192 285 C 180 280, 172 266, 168 248 Z" fill="#f4e3a3"/>
+  <!-- red undertail -->
+  <path d="M175 388 C 190 402, 215 402, 228 388 C 222 410, 196 418, 178 405 Z" fill="#d7263d"/>
+  <!-- head -->
+  <path d="M150 95 C 120 105, 110 150, 128 180 C 145 205, 185 205, 205 185 C 225 165, 225 120, 200 100 C 185 88, 165 88, 150 95 Z" fill="url(#body)"/>
+  <!-- upper beak -->
+  <path d="M195 112 C 240 95, 320 100, 395 150 C 405 158, 402 170, 390 170 C 330 166, 260 165, 205 160 C 192 150, 188 125, 195 112 Z" fill="url(#beak)"/>
+  <!-- beak ridge highlight -->
+  <path d="M205 113 C 260 100, 330 110, 385 148" stroke="#ffd36a" stroke-width="4" fill="none" stroke-linecap="round" opacity="0.8"/>
+  <!-- black tip -->
+  <path d="M340 128 C 365 136, 385 145, 395 150 C 405 158, 402 170, 390 170 C 372 169, 352 168, 335 167 C 345 155, 346 140, 340 128 Z" fill="#111"/>
+  <!-- lower beak -->
+  <path d="M205 160 C 260 165, 330 166, 388 172 C 370 185, 320 192, 262 188 C 235 186, 212 180, 202 172 Z" fill="url(#beakLow)"/>
+  <path d="M345 170 C 365 171, 380 172, 388 172 C 378 180, 362 186, 345 188 Z" fill="#111"/>
+  <!-- beak base band -->
+  <path d="M196 112 C 190 128, 192 152, 205 162 C 203 174, 204 176, 204 176 C 190 168, 184 140, 196 112 Z" fill="#2fa36b"/>
+  <!-- eye: blue ring, orange, pupil -->
+  <circle cx="172" cy="130" r="17" fill="#3d8bfd"/>
+  <circle cx="172" cy="130" r="11" fill="#f26b1d"/>
+  <circle cx="173" cy="130" r="6.5" fill="#0b0b0b"/>
+  <circle cx="175.5" cy="127.5" r="2.2" fill="#fff"/>
+
+  <!-- feet -->
+  <path d="M160 392 l -6 24 M172 394 l 0 24 M184 393 l 6 23" stroke="#5b6670" stroke-width="7" stroke-linecap="round"/>
+  <!-- branch -->
+  <path d="M0 418 C 90 400, 200 402, 330 430 C 345 434, 350 452, 334 452 C 210 430, 100 428, 0 446 Z" fill="url(#branch)"/>
+  <path d="M40 424 C 70 418, 100 416, 130 418" stroke="#3e2816" stroke-width="2" fill="none" opacity="0.6"/>
+  <path d="M220 420 C 250 424, 280 430, 300 436" stroke="#3e2816" stroke-width="2" fill="none" opacity="0.6"/>
+  <!-- leaves -->
+  <g fill="url(#leaf)">
+    <path d="M300 432 C 320 395, 360 385, 395 392 C 375 420, 340 440, 300 432 Z"/>
+    <path d="M285 440 C 300 470, 340 488, 375 480 C 360 455, 325 438, 285 440 Z"/>
+    <path d="M40 430 C 15 405, 0 380, 0 350 C 30 365, 50 395, 40 430 Z"/>
+    <path d="M60 436 C 50 465, 25 485, 0 488 C 8 462, 30 440, 60 436 Z"/>
+  </g>
+  <g stroke="#1f5a22" stroke-width="1.5" fill="none" opacity="0.6">
+    <path d="M305 430 C 335 412, 365 400, 390 394"/>
+    <path d="M290 441 C 315 458, 345 472, 370 478"/>
+  </g>
+</svg>

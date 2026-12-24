@@ -37,6 +37,11 @@ public class SchemaDiscoveryService {
     }
 
     public Map<String, Object> discover(int sampleSize, boolean persist) {
+        return discover(sampleSize, persist, null);
+    }
+
+    /** Discovery of another database on the same server (collections are named database::collection). */
+    public Map<String, Object> discover(int sampleSize, boolean persist, String database) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("discoveredAt", Instant.now().toString());
         out.put("source", gateway.status());
@@ -45,10 +50,12 @@ public class SchemaDiscoveryService {
             return out;
         }
         List<Map<String, Object>> collections = new ArrayList<>();
-        for (String name : gateway.listCollectionNames().stream().sorted().toList()) {
+        boolean other = database != null && !database.isBlank() && !database.equals(gateway.status().database());
+        for (String name : gateway.listCollectionNames(database).stream().sorted().toList()) {
             if (name.startsWith("system.")) continue;
-            collections.add(describe(name, sampleSize));
+            collections.add(describe(other ? database + ReadOnlyMongoGateway.DB_SEPARATOR + name : name, sampleSize));
         }
+        if (other) out.put("database", database);
         out.put("collections", collections);
         out.put("mappingCheck", mappingCheck(collections));
         if (persist) {

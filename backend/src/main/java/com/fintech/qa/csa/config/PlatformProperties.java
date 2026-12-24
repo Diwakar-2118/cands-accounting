@@ -55,6 +55,13 @@ public class PlatformProperties {
         private long queryTimeoutMs = 60_000;
         private int maxPoolSize = 10;
 
+        /** PEM CA bundle and client certificate + key (the Java driver ignores tlsCAFile / tlsCertificateKeyFile). */
+        private String caFile;
+        private String clientCertificateKeyFile;
+        public String getCaFile() { return caFile; }
+        public void setCaFile(String v) { this.caFile = v; }
+        public String getClientCertificateKeyFile() { return clientCertificateKeyFile; }
+        public void setClientCertificateKeyFile(String v) { this.clientCertificateKeyFile = v; }
         public String getUri() { return uri; }
         public void setUri(String uri) { this.uri = uri; }
         public String getDatabase() { return database; }

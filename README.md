@@ -70,6 +70,20 @@ The script starts a local MongoDB for the platform's **own** data (executions, e
 
 All dates and times on screen are **Indian Standard Time (IST)**; the default business date is yesterday in India.
 
+## Environments (QA / UAT) and live sync
+
+*Configuration → 1. Environments* holds one entry per environment (QA, UAT, …): the source MongoDB connection
+string (read-only user), optional CA file and client certificate + key PEM (or `tlsCAFile` / `tlsCertificateKeyFile`
+in the connection string, which the platform extracts because the Java driver ignores them), the application URLs,
+and live sync. Connection strings with credentials and passwords are stored only encrypted (`PLATFORM_SECRET_KEY`)
+and are never sent back to the browser.
+
+The selector in the top bar switches the platform between environments (QA analysts and admins). Executions are
+tagged with their environment and the dashboard shows only the active one. With live sync on, the validation for
+today's business date (IST) re-runs from that database every N minutes and the dashboard follows it. It is read-only,
+like every other run, and it waits while the database is unreachable, no mapping is saved, or a run is in progress.
+`tlsAllowInvalidCertificates=true` turns off server-certificate checks; the connection test warns about it.
+
 ## Run on real data (server)
 
 1. Set the environment variables below (for example from a secret store). Never put them in files in this repository.
@@ -111,6 +125,24 @@ The API suite reads its scenarios from `api-tests/src/test/resources/api-scenari
 `target/api-report/index.html`, a run summary with requests, assertions, failures, skips and timings, and
 `summary.json`. The payment, refund, void, settlement, reconciliation and accounting API groups are **skipped as NOT
 CONFIGURED** until their contracts are supplied, so a run with skips is reported as INCOMPLETE.
+
+### C&S transaction search (feature file)
+
+`api-tests/src/test/resources/features/cands_transaction_search.feature` logs in to UAM, sends the `access_token` as
+`Authorization: Bearer` to `POST /api/cands/transaction/search` for the dates and status in its Examples table, fetches
+every page, and checks that the number of records equals `totalCount`, that ids are unique, and that every record has
+the requested date and status. It then counts records and amounts per `platformType`, per `schemeCode`, per scheme
+group (Card schemes, RuPay, UPI, EMI, BNPL, Wallets, Netbanking: edit the table), and per platform × scheme. A
+`schemeCode` that is in no group is reported as "Not grouped".
+
+```bash
+cd api-tests
+export UAM_USERNAME=… UAM_PASSWORD=…        # optional: UAM_BASE_URL, CANDS_BASE_URL, CANDS_PAGE_SIZE (default 100)
+mvn -B test -Dtest=RunCandsFeaturesTest
+```
+
+Reports: `target/cands-report/index.html` (counts and amounts only, with no customer or card fields),
+`summary.json`, and Cucumber's `cucumber.html`.
 
 ## Documentation
 

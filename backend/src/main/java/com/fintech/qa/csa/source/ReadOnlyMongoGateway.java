@@ -82,8 +82,18 @@ public class ReadOnlyMongoGateway {
             return new Connected(null, false, "Source connection string (MONGODB_URI) is not set");
         }
         try {
+            TlsSupport.Parsed tls = TlsSupport.extract(cfg.getUri());
+            ConnectionString cs = new ConnectionString(tls.uri());
+            String caFile = notBlank(cfg.getCaFile()) ? cfg.getCaFile() : tls.caFile();
+            String certFile = notBlank(cfg.getClientCertificateKeyFile()) ? cfg.getClientCertificateKeyFile() : tls.certificateKeyFile();
+            boolean tlsOn = Boolean.TRUE.equals(cs.getSslEnabled()) || notBlank(caFile) || notBlank(certFile);
+            javax.net.ssl.SSLContext ssl = tlsOn ? TlsSupport.context(caFile, certFile, tls.allowInvalidCertificates()) : null;
+            boolean invalidHosts = Boolean.TRUE.equals(cs.getSslInvalidHostnameAllowed()) || tls.allowInvalidCertificates();
             MongoClientSettings.Builder b = MongoClientSettings.builder()
-                    .applyConnectionString(new ConnectionString(cfg.getUri()))
+                    .applyConnectionString(cs)
+                    .applyToSslSettings(x -> {
+                        if (tlsOn) x.enabled(true).context(ssl).invalidHostNameAllowed(invalidHosts);
+                    })
                     .readPreference(ReadPreference.secondaryPreferred())
                     .applyToConnectionPoolSettings(p -> p.maxSize(cfg.getMaxPoolSize()))
                     .applyToSocketSettings(s -> s.readTimeout((int) cfg.getQueryTimeoutMs() + 5_000, TimeUnit.MILLISECONDS))
@@ -93,6 +103,8 @@ public class ReadOnlyMongoGateway {
                         cfg.getPassword() == null ? new char[0] : cfg.getPassword().toCharArray()));
             }
             return new Connected(MongoClients.create(b.build()), true, null);
+        } catch (IllegalArgumentException e) {
+            return new Connected(null, false, redact(e.getMessage()));
         } catch (RuntimeException e) {
             return new Connected(null, false, "Invalid source MongoDB configuration: " + e.getClass().getSimpleName()
                     + (e.getMessage() == null ? "" : " – " + redact(e.getMessage())));
@@ -117,6 +129,10 @@ public class ReadOnlyMongoGateway {
             }
         }
         log.info("Source MongoDB connection replaced: database={} uri={}", newCfg.getDatabase(), redact(newCfg.getUri()));
+    }
+
+    private static boolean notBlank(String s) {
+        return s != null && !s.isBlank();
     }
 
     public PlatformProperties.Source settings() {
@@ -158,7 +174,7 @@ public class ReadOnlyMongoGateway {
             db().runCommand(new Document("ping", 1));
             return new SourceStatus(true, true, cfg.getDatabase(), redacted, (System.nanoTime() - start) / 1_000_000, null);
         } catch (RuntimeException e) {
-            return new SourceStatus(true, false, cfg.getDatabase(), redacted, null, e.getClass().getSimpleName() + ": " + e.getMessage());
+            return new SourceStatus(true, false, cfg.getDatabase(), redacted, null, explain(e));
         }
     }
 
@@ -176,8 +192,24 @@ public class ReadOnlyMongoGateway {
         return client.getDatabase(cfg.getDatabase());
     }
 
+    /** Separates a database from a collection name: "touaccounting::ledger" reads ledger in database touaccounting. */
+    public static final String DB_SEPARATOR = "::";
+
     private MongoCollection<Document> coll(String name) {
+        int i = name.indexOf(DB_SEPARATOR);
+        if (i > 0) {
+            db();   // fails with the configuration problem when the source is not configured
+            return client.getDatabase(name.substring(0, i)).getCollection(name.substring(i + DB_SEPARATOR.length()));
+        }
         return db().getCollection(name);
+    }
+
+    /** Collections of another database on the same (read-only) server. */
+    public List<String> listCollectionNames(String database) {
+        if (database == null || database.isBlank() || database.equals(cfg.getDatabase())) return listCollectionNames();
+        if (!database.matches("[A-Za-z0-9_-]{1,64}")) throw new IllegalArgumentException("Invalid database name");
+        db();
+        return guarded(null, "listCollections", () -> client.getDatabase(database).listCollectionNames().into(new ArrayList<>()));
     }
 
     public int batchSize() {
@@ -290,5 +322,37 @@ public class ReadOnlyMongoGateway {
         public SourceQueryException(String collection, String op, Throwable cause) {
             super(op + " on " + collection + " failed: " + cause.getMessage(), cause);
         }
+    }
+
+    /**
+     * A short, readable reason for a failed connection. The driver's timeout message lists the state of every
+     * replica-set member; the cause that matters (host name not found, connection refused, TLS, authentication)
+     * is pulled out of it.
+     */
+    public static String explain(Throwable e) {
+        String m = redact(String.valueOf(e.getMessage()));
+        java.util.regex.Matcher host = java.util.regex.Pattern.compile("UnknownHostException: ([^}\\s,]+)").matcher(m);
+        java.util.LinkedHashSet<String> unknown = new java.util.LinkedHashSet<>();
+        while (host.find()) unknown.add(host.group(1));
+        if (!unknown.isEmpty()) {
+            return "Host name not found: " + String.join(", ", unknown) + ". This computer's DNS cannot resolve "
+                    + (unknown.size() > 1 ? "these names" : "this name")
+                    + " – connect to the network / VPN where these database servers are reachable (where MongoDB Compass works), "
+                    + "or use the servers' IP addresses.";
+        }
+        if (m.contains("Connection refused")) return "Connection refused by the database server – check the host and port.";
+        if (m.contains("connect timed out") || m.contains("SocketTimeoutException")) {
+            return "No answer from the database server (network timeout) – check the VPN / firewall for this host and port.";
+        }
+        if (m.contains("SSLHandshakeException") || m.contains("PKIX")) return "TLS handshake failed – check the CA file and client certificate. (" + firstLine(m) + ")";
+        if (m.contains("Authentication failed") || m.contains("AuthenticationFailed") || m.contains("Exception authenticating")) {
+            return "Login to the database was refused – the user name, password or auth database (authSource) is wrong.";
+        }
+        return e.getClass().getSimpleName() + ": " + (m.length() > 400 ? m.substring(0, 400) + "…" : m);
+    }
+
+    private static String firstLine(String m) {
+        int i = m.indexOf('\n');
+        return (i < 0 ? m : m.substring(0, i));
     }
 }
