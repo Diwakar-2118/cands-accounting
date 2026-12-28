@@ -7,6 +7,7 @@ import { fmtDateTime, fmtTime, groupDigits, humanize, istDate } from '../format'
 import { Dependency, ExecutionSummary, moduleLabel } from '../types';
 import SchemeProcessorSection from './SchemeProcessorView';
 import CandsDetails, { listUrl, RANGES, useCandsSummary } from './CandsLive';
+import CandsOverview from './CandsOverview';
 import ReconOverview from './ReconOverview';
 
 type Overview = {
@@ -147,6 +148,7 @@ export default function Dashboard() {
               </div>
             )}
             <ReconOverview data={cands.data} />
+            <CandsOverview data={cands.data} />
             <CandsDetails data={cands.data} />
           </div>
         </>

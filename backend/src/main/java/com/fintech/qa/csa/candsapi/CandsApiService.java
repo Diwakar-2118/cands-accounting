@@ -480,6 +480,13 @@ public class CandsApiService {
             result.put("totals", totals(byStatus));
             result.put("latest", latest(f.rows));
             result.put("series", series(byStatus, from, to));
+            // C&S overview: where the transactions are in their life cycle, settlement and payment to merchants
+            result.put("byLifecycle", table(byStatus, n -> text(n, "lifeCycleStatus")));
+            result.put("bySettlement", table(byStatus, n -> text(n, "settlementStatus")));
+            result.put("byPaymentRelease", table(byStatus, n -> text(n, "paymentReleaseStatusEnum")));
+            result.put("byPaymentMode", table(byStatus, n -> text(n, "paymentMode")));
+            result.put("payout", payout(f.rows));
+            result.put("merchants", f.rows.stream().map(n -> value(n, "merchantNumber")).filter(v -> !v.isEmpty()).distinct().count());
             job.rows = List.copyOf(f.rows);
             job.result = result;
             job.error = null;
@@ -683,6 +690,37 @@ public class CandsApiService {
 
     private interface Key {
         String of(JsonNode n);
+    }
+
+    /** Net amount to merchants by dbOrcrToMerchant and paymentReleaseStatusEnum: count, net amount, merchants. */
+    private static List<Map<String, Object>> payout(List<JsonNode> rows) {
+        Map<String, Object[]> by = new TreeMap<>();   // key -> {count, net, merchants}
+        for (JsonNode n : rows) {
+            String dir = value(n, "dbOrcrToMerchant");
+            if (dir.isEmpty()) continue;
+            String st = value(n, "paymentReleaseStatusEnum");
+            Object[] a = by.computeIfAbsent(dir + "|" + (st.isEmpty() ? "(missing)" : st), k -> new Object[]{0L, BigDecimal.ZERO, new java.util.HashSet<String>()});
+            a[0] = (long) a[0] + 1;
+            try {
+                String v = value(n, "netAmount");
+                if (!v.isEmpty()) a[1] = ((BigDecimal) a[1]).add(new BigDecimal(v));
+            } catch (NumberFormatException ignored) {
+                // a non-numeric net amount is left out of the sum
+            }
+            @SuppressWarnings("unchecked") Set<String> m = (Set<String>) a[2];
+            m.add(value(n, "merchantNumber"));
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        by.forEach((k, a) -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("direction", k.substring(0, k.indexOf('|')));
+            m.put("status", k.substring(k.indexOf('|') + 1));
+            m.put("count", a[0]);
+            m.put("net", ((BigDecimal) a[1]).setScale(2, java.math.RoundingMode.HALF_UP).toPlainString());
+            m.put("merchants", ((Set<?>) a[2]).size());
+            out.add(m);
+        });
+        return out;
     }
 
     private static List<Map<String, Object>> table(Map<String, List<JsonNode>> byStatus, Key key) {
