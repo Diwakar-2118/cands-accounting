@@ -1,0 +1,54 @@
+# Coded fields of the C&S transaction stores in database toucands (UAT), derived from data – not assumed.
+# Method (GET /api/discovery/field-match, 2026-12-28): the C&S API returns each transaction with id "<collection>:<_id>";
+# the same document was read from the collection by _id and every named API field was compared with every coded field.
+# Listed here: a coded field that held the same value on every compared row, with no other top-level field doing so.
+# Ambiguous ones (several codes with equal values, e.g. currency codes, authCode, cs001 schemeCode) are left out on purpose.
+database: toucands
+
+cs001:
+  description: "Card transactions (com.toucan.model.TransactionEntries); 178,679 documents on 2026-12-28"
+  evidence: "150 of 150 transactions, sales 2026-12-21..28"
+  fields:
+    terminalNumber: cs002
+    merchantNumber: cs004
+    rrn: cs005
+    sourceChannel: cs007
+    invoiceNumber: cs067
+    salesDateTime: cs072
+    fileFlag: cs134            # file group that takes the transaction: CARDINTMASTER, CARDINTVISA, CARDDOMOFFUSMASTER, …
+    arn: cs140
+    settlementStatus: cs142
+    lifeCycleStatus: cs146
+    merchantName: cs212
+    txnAmount: cs012           # { v: amount, c: currency }; cs213 holds the same amount as text
+    transactionStatus: cs220
+    paymentReleaseStatusEnum: cs221
+    paymentReleaseDate: cs222
+    dbOrcrToMerchant: cs223
+    runNumber: cs254
+    platformType: cs268
+    txnStatus: cs273
+    paymentMethod: cs275
+
+cs038:
+  description: "UPI transactions (com.toucan.model.TransactionEntriesUPI); 69,927 documents on 2026-12-28"
+  evidence: "200 of 200 transactions, sales 2026-12-16..27"
+  fields:
+    terminalNumber: cs001
+    merchantNumber: cs002
+    rrn: cs003
+    arn: cs004
+    txnAmount: cs005           # { v: amount, c: currency }
+    salesDateTime: cs006
+    merchantName: cs007
+    schemeCode: cs012
+    paymentReleaseDate: cs014
+    paymentReleaseStatusEnum: cs019
+    transactionStatus: cs018
+    settlementStatus: cs020
+    lifeCycleStatus: cs029
+    invoiceNumber: cs032
+    dbOrcrToMerchant: cs033
+    runNumber: cs034
+    platformType: cs046
+    txnStatus: cs051

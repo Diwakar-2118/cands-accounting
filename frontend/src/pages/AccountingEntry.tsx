@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { get, qs } from '../api';
 import { ErrorBox } from '../components';
@@ -29,6 +29,48 @@ const drcr = (v?: string | null) => {
   return n === 0 ? '₹0.00' : `${rupees(v)} ${n > 0 ? 'DR' : 'CR'}`;
 };
 const ddmmyyyy = (iso: string) => (iso ? iso.split('-').reverse().join('/') : '');
+type Item = { rrn: string; side: string; line?: string; amount: string; currency?: string; postedAt?: string | null };
+/** C&S transactions holding this RRN: searched over the 30 days up to the posting date (the sale is on or before it). */
+const candsUrl = (rrn: string, day: string) => {
+  const d = new Date(day + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() - 30);
+  return `/cands-transactions?${new URLSearchParams({ from: d.toISOString().slice(0, 10), to: day, rrn })}`;
+};
+
+/** The postings behind one row, each linking to its C&S transaction. */
+function EntryItems({ from, to, ledger, row }: { from: string; to: string; ledger: string; row: Row }) {
+  const [items, setItems] = useState<Item[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    get<{ items?: Item[] }>(`/api/accounting/entries/items${qs({ from, to, ledger, date: row.date, description: row.description })}`)
+      .then((d) => setItems(d.items ?? []))
+      .catch((e) => setError(String(e?.message ?? e)));
+  }, [from, to, ledger, row.date, row.description]);
+  if (error) return <ErrorBox error={error} />;
+  if (!items) return <p className="ae-sub-msg">Loading entries…</p>;
+  if (!items.length) return <p className="ae-sub-msg">No single entries found.</p>;
+  return (
+    <table className="ae-sub">
+      <thead>
+        <tr><th>Posted</th><th>RRN</th><th>Side</th><th>Line</th><th className="num">Amount</th><th>C&amp;S transaction</th></tr>
+      </thead>
+      <tbody>
+        {items.map((it, i) => (
+          <tr key={it.rrn + i}>
+            <td>{it.postedAt ? fmtTime(it.postedAt) : '-'}</td>
+            <td className="mono">{it.rrn || '-'}</td>
+            <td><span className={`ae-side ${it.side?.toUpperCase() === 'DEBIT' ? 'dr' : 'cr'}`}>{it.side}</span></td>
+            <td>{it.line || '-'}</td>
+            <td className="num">{rupees(it.amount)}</td>
+            <td>
+              {it.rrn ? <Link className="ae-open" to={candsUrl(it.rrn, row.date)}>View transaction ›</Link> : <span className="muted">no RRN</span>}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
 
 /** Accounting Entry: one ledger's postings per day and description, read-only from the accounting database. */
 export default function AccountingEntry() {
@@ -44,6 +86,7 @@ export default function AccountingEntry() {
   const [data, setData] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
 
   const set = (patch: Record<string, string>) => {
@@ -160,10 +203,13 @@ export default function AccountingEntry() {
                     </tr>
                   )}
                   {rows.map((r, i) => (
-                    <tr key={r.date + r.description + i}>
-                      <td>{ddmmyyyy(r.date)}</td>
+                    <Fragment key={r.date + r.description + i}>
+                    <tr className={`ae-row${open === r.date + '|' + r.description ? ' open' : ''}`}
+                        onClick={() => setOpen(open === r.date + '|' + r.description ? null : r.date + '|' + r.description)}
+                        title="Show the transactions behind this row">
+                      <td><span className="ae-caret">›</span>{ddmmyyyy(r.date)}</td>
                       <td>
-                        <Link to={`/accounting-ledger?${new URLSearchParams({ from: r.date, to: r.date, description: r.description })}`} title="Open these entries in the General Ledger">
+                        <Link onClick={(e) => e.stopPropagation()} to={`/accounting-ledger?${new URLSearchParams({ from: r.date, to: r.date, description: r.description })}`} title="Open these entries in the General Ledger">
                           {r.description}
                         </Link>
                       </td>
@@ -173,6 +219,10 @@ export default function AccountingEntry() {
                       <td>{r.creditCount ? rupees(r.credit) : '-'}</td>
                       <td className="ae-bal">{drcr(r.balance)}</td>
                     </tr>
+                    {open === r.date + '|' + r.description && (
+                      <tr className="ae-detail"><td colSpan={7}><EntryItems from={from} to={to} ledger={ledger} row={r} /></td></tr>
+                    )}
+                    </Fragment>
                   ))}
                   {ready && total === 0 && (
                     <tr><td colSpan={7} className="ae-empty">No entries posted to this ledger in these dates.</td></tr>
@@ -209,12 +259,12 @@ export default function AccountingEntry() {
               </div>
             )}
 
-            <p className="ae-note">
+            <details className="ae-note"><summary>About this check</summary><p>
               Read-only from the accounting database{data?.finishedAt ? ` · read ${fmtTime(data.finishedAt)}` : ''}
               {data?.ms && data.ms > 20000 ? ` · took ${(data.ms / 1000).toFixed(0)} s (posting time is not indexed)` : ''}.
               Entries are assigned to the ledger by description and side using the posting rules{data?.source ? ` (${data.source})` : ''}.
               Balance is debit − credit from the start of the range (DR / CR); opening balances are not read yet.
-            </p>
+            </p></details>
           </>
         )}
       </section>

@@ -1,0 +1,56 @@
+# Daily outgoing scheme files, as seen on the C&S "Scheme Files" screen (Transactions → Scheme Files),
+# read through POST /api/clearing/getallfiles. Supplied as screenshots and an F12 capture on 2026-12-28.
+source: "C&S Scheme Files screen (/api/clearing/getallfiles) and C&S transactions (toucands.cs001), 2026-12-28"
+
+# fileStatus of a generated outgoing file (as returned by the API)
+generatedStatus: OUTGOINGFILE_GENERATED_SUCCESSFULLY
+
+# File name starts with yyDDDHH_mm, e.g. 2636209_31CARDINTMASTER_01.ipm → 2026, day 362, 09:31 (equals File Time)
+nameTimestamp: { regex: "^(\\d{7}_\\d{2})", format: "yyDDDHH_mm", toleranceMinutes: 1 }
+
+# Transactions that go into a file: C&S fileFlag (cs001.cs134) names the file group. A file generated on day D carries
+# the eligible sales of day D-1. Observed 2026-12-28: 2635809_31CARDINTVISA_001.txt (24-12) held exactly the 13
+# CARDINTVISA sales of 23-12 with lifeCycleStatus PRESENTMENT and txnStatus SUCCESS (not PREAUTH_REQUESTED / VOID / reversals).
+transactions:
+  salesDayOffset: -1
+  lifeCycleStatus: [PRESENTMENT]
+  txnStatus: [SUCCESS]
+
+# when: DAILY – generated every day (Visa was generated on 26-12 with no sales on 25-12)
+#       WHEN_TRANSACTIONS – generated only when the file group has eligible sales the day before
+#       (no Mastercard file on 20, 21 and 27-12, when 19, 20 and 26-12 had no Mastercard sales)
+expected:
+  - id: MC-INT-IPM
+    name: "Mastercard clearing (.ipm)"
+    flag: OUTGOING_MC
+    transactionFlag: CARDINTMASTER
+    when: WHEN_TRANSACTIONS
+    pattern: "^\\d{7}_\\d{2}CARDINTMASTER_\\d+\\.ipm$"
+    companion: MC-INT-BLK
+  - id: MC-INT-BLK
+    name: "Mastercard block (.blk)"
+    flag: OUTGOING_MC
+    transactionFlag: CARDINTMASTER
+    when: WHEN_TRANSACTIONS
+    pattern: "^\\d{7}_\\d{2}CARDINTMASTER_\\d+\\.blk$"
+    companion: MC-INT-IPM
+  - id: VISA-TXT
+    name: "Visa outgoing (.txt)"
+    flag: OUTGOING_VISA
+    transactionFlag: CARDINTVISA
+    when: DAILY
+    pattern: "^\\d{7}_\\d{2}CARDINTVISA_\\d+\\.txt$"
+  - id: MC-DOMOFFUS-IPM
+    name: "Mastercard domestic off-us (.ipm)"
+    flag: OUTGOING_MC
+    transactionFlag: CARDDOMOFFUSMASTER
+    when: WHEN_TRANSACTIONS
+    pattern: "^\\d{7}_\\d{2}CARDDOMOFFUSMASTER_\\d+\\.ipm$"
+    companion: MC-DOMOFFUS-BLK
+  - id: MC-DOMOFFUS-BLK
+    name: "Mastercard domestic off-us (.blk)"
+    flag: OUTGOING_MC
+    transactionFlag: CARDDOMOFFUSMASTER
+    when: WHEN_TRANSACTIONS
+    pattern: "^\\d{7}_\\d{2}CARDDOMOFFUSMASTER_\\d+\\.blk$"
+    companion: MC-DOMOFFUS-IPM

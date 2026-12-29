@@ -18,8 +18,20 @@ public class CandsApiController {
 
     private final CandsApiService service;
     private final AccountingLedgerService ledger;
+    private final SchemeFilesService schemeFiles;
+    private final FieldMatchService fieldMatch;
+    private final UpiBdfService upiBdf;
+    private final ReportsService reports;
+    private final PaymentFilesService paymentFiles;
 
-    public CandsApiController(CandsApiService service, AccountingLedgerService ledger) {
+    public CandsApiController(CandsApiService service, AccountingLedgerService ledger, SchemeFilesService schemeFiles,
+                              FieldMatchService fieldMatch, UpiBdfService upiBdf,
+                              ReportsService reports, PaymentFilesService paymentFiles) {
+        this.reports = reports;
+        this.paymentFiles = paymentFiles;
+        this.fieldMatch = fieldMatch;
+        this.upiBdf = upiBdf;
+        this.schemeFiles = schemeFiles;
         this.service = service;
         this.ledger = ledger;
     }
@@ -50,6 +62,58 @@ public class CandsApiController {
                                              @RequestParam(defaultValue = "0") int page,
                                              @RequestParam(defaultValue = "25") int size) {
         return this.ledger.ledgerEntries(from, to, ledger, refresh, page, Math.min(Math.max(size, 1), 1000));
+    }
+
+    /** The postings behind one Accounting Entry row, for drill-down to the C&S transactions. */
+    @GetMapping("/api/accounting/entries/items")
+    public Map<String, Object> ledgerEntryItems(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                                @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                                @RequestParam String ledger,
+                                                @RequestParam(defaultValue = "") String date,
+                                                @RequestParam String description) {
+        return this.ledger.ledgerEntryItems(from, to, ledger, date, description);
+    }
+
+    /** C&S scheme files (incoming and outgoing) with the daily outgoing-file check. */
+    @GetMapping("/api/cands-api/scheme-files")
+    public Map<String, Object> schemeFiles(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                           @RequestParam(defaultValue = "false") boolean refresh) {
+        return schemeFiles.schemeFiles(from, to, refresh);
+    }
+
+    /** Which coded fields of a C&S collection hold which C&S API field (names and match rates only, no values). */
+    @GetMapping("/api/discovery/field-match")
+    public Map<String, Object> fieldMatch(@RequestParam(defaultValue = "toucands") String database,
+                                          @RequestParam(defaultValue = "cs001") String collection,
+                                          @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                          @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                          @RequestParam(defaultValue = "100") int limit) {
+        return fieldMatch.match(database, collection, from, to, Math.min(Math.max(limit, 1), 300));
+    }
+
+    /** C&S Utilities → UPI Processing Summary BDF, with checks; from / to filter on the file date (optional). */
+    @GetMapping("/api/cands-api/upi-bdf")
+    public Map<String, Object> upiBdf(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                      @RequestParam(defaultValue = "false") boolean refresh) {
+        return upiBdf.files(from, to, refresh);
+    }
+
+    /** C&S reports (Transactions → Reports) with the daily check. */
+    @GetMapping("/api/cands-api/reports")
+    public Map<String, Object> reports(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                       @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                       @RequestParam(defaultValue = "false") boolean refresh) {
+        return reports.reports(from, to, refresh);
+    }
+
+    /** C&S payment files (Transactions → Payment Files) checked against the C&S payouts. */
+    @GetMapping("/api/cands-api/payment-files")
+    public Map<String, Object> paymentFiles(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                            @RequestParam(defaultValue = "false") boolean refresh) {
+        return paymentFiles.paymentFiles(from, to, refresh);
     }
 
     /** Field names (no values) seen in the C&S search responses since start-up. */

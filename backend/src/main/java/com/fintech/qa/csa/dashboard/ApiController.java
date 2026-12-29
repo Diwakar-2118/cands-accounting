@@ -102,9 +102,30 @@ public class ApiController {
 
     @GetMapping("/discovery")
     public Map<String, Object> discover(@RequestParam(defaultValue = "200") int sampleSize,
-                                        @RequestParam(required = false) String database, Principal p) {
+                                        @RequestParam(required = false) String database,
+                                        @RequestParam(defaultValue = "") List<String> collection, Principal p) {
         audit.record(p.getName(), "DISCOVERY", null, Map.of("sampleSize", sampleSize, "database", database == null ? "" : database));
-        return discovery.discover(Math.min(Math.max(sampleSize, 1), 1000), true, database);
+        return discovery.discover(Math.min(Math.max(sampleSize, 1), 1000), true, database, collection);
+    }
+
+    /** Databases on the source server and, for each, the estimated size of the named collections (read-only). */
+    @GetMapping("/discovery/databases")
+    public Map<String, Object> databases(@RequestParam(defaultValue = "") List<String> collection, Principal p) {
+        audit.record(p.getName(), "DISCOVERY", null, Map.of("databases", true, "collections", String.join(",", collection)));
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        for (String db : gateway.listDatabaseNames()) {
+            if (List.of("admin", "local", "config").contains(db)) continue;
+            Map<String, Object> m = new java.util.LinkedHashMap<>();
+            for (String c : collection) {
+                try {
+                    if (gateway.listCollectionNames(db).contains(c)) m.put(c, gateway.estimatedCount(db, c));
+                } catch (RuntimeException e) {
+                    m.put(c, "not readable");
+                }
+            }
+            out.put(db, m);
+        }
+        return out;
     }
 
     @GetMapping("/config")

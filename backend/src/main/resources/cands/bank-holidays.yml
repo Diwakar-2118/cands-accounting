@@ -1,0 +1,10 @@
+# Bank holidays: on these days C&S does not generate GEFU, PAYMENT_REPORT_YESBANK_TOUCANS (and SMART_PAY_BDF);
+# on every other day it does (user, 2026-12-29).
+# Weekly offs follow the RBI rule: every Sunday and the 2nd and 4th Saturday of the month
+# (seen on UAT: no files on Sat 12-12 and 26-12, files on Sat 19-12).
+weeklyOff: [SUNDAY]
+offSaturdays: [2, 4]
+# Other bank holidays: add each one with its date and name.
+holidays:
+  - date: 2026-12-25
+    name: Christmas

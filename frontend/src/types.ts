@@ -93,7 +93,7 @@ export const MODULES: { key: string; label: string; group: string; hidden?: bool
   { key: 'ACCOUNTING', label: 'Accounting & Ledgers', group: 'Reconciliation & Accounting' },
   { key: 'SETTLEMENT', label: 'Merchant Settlement', group: 'Reconciliation & Accounting' },
   { key: 'JOURNAL_VOUCHER', label: 'Journal Voucher', group: 'C&S Utilities' },
-  { key: 'UPI_BDF', label: 'UPI Summary BDF', group: 'C&S Utilities' },
+  { key: 'UPI_BDF', label: 'UPI Processing Summary BDF', group: 'C&S Utilities' },
 ];
 
 export function moduleLabel(key: string) {

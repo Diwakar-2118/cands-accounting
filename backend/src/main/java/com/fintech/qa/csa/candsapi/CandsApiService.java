@@ -263,13 +263,19 @@ public class CandsApiService {
     }
 
     /** A field as text; objects like {value, code} give their value. Empty when missing. */
-    private static String value(JsonNode n, String f) {
+    static String value(JsonNode n, String f) {
         JsonNode v = n.get(f);
         if (v == null || v.isNull()) return "";
         return v.isValueNode() ? v.asText() : v.path("value").asText("");
     }
 
     /** The fetched rows of the dates, or null until the C&S fetch has finished. */
+    /** All fetched C&S transactions of the dates (slimmed), or null while the background fetch is still running. */
+    public List<JsonNode> rows(LocalDate from, LocalDate to) {
+        Map<String, Object> out = summary(from, to, false);
+        return "READY".equals(out.get("state")) ? rowsFor(from, to, out) : null;
+    }
+
     private List<JsonNode> rowsFor(LocalDate from, LocalDate to, Map<String, Object> out) {
         Object result = out.remove("result");
         ApiSettings s = environments.apiSettings();
@@ -585,6 +591,23 @@ public class CandsApiService {
         }
         if (n.has("txnAmount")) o.set("txnAmount", n.get("txnAmount"));
         return o;
+    }
+
+    /** The active environment's C&S API settings (null when none is active). */
+    ApiSettings apiSettings() {
+        return environments.apiSettings();
+    }
+
+    /** POST to a C&S API path with the UAM bearer, renewing the token once if it was refused. */
+    JsonNode callCands(ApiSettings s, String path, Object body) throws Exception {
+        JsonNode j = post(s.candsUrl() + path, body, token(s, false));
+        if (j == null) j = post(s.candsUrl() + path, body, token(s, true));
+        if (j == null) throw new IllegalStateException(path + " refused the UAM token (401/403)");
+        return j;
+    }
+
+    static String describeError(Exception e) {
+        return explain(e);
     }
 
     private String token(ApiSettings s, boolean renew) throws Exception {

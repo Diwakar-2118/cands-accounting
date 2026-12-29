@@ -212,6 +212,21 @@ public class ReadOnlyMongoGateway {
         return guarded(null, "listCollections", () -> client.getDatabase(database).listCollectionNames().into(new ArrayList<>()));
     }
 
+    /** Names of the databases on the source server (read-only; needs the listDatabases privilege). */
+    public List<String> listDatabaseNames() {
+        db();
+        return guarded(null, "listDatabases", () -> client.listDatabaseNames().into(new ArrayList<>()));
+    }
+
+    /** Estimated document count of a collection in another database on the same server (0 if it is not there). */
+    public long estimatedCount(String database, String collection) {
+        if (!database.matches("[A-Za-z0-9_-]{1,64}") || !collection.matches("[A-Za-z0-9_.-]{1,120}")) {
+            throw new IllegalArgumentException("Invalid name");
+        }
+        db();
+        return guarded(collection, "estimatedCount", () -> client.getDatabase(database).getCollection(collection).estimatedDocumentCount());
+    }
+
     public int batchSize() {
         return cfg.getBatchSize();
     }

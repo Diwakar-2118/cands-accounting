@@ -42,6 +42,11 @@ public class SchemaDiscoveryService {
 
     /** Discovery of another database on the same server (collections are named database::collection). */
     public Map<String, Object> discover(int sampleSize, boolean persist, String database) {
+        return discover(sampleSize, persist, database, List.of());
+    }
+
+    /** As above, limited to the named collections when {@code only} is not empty. */
+    public Map<String, Object> discover(int sampleSize, boolean persist, String database, List<String> only) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("discoveredAt", Instant.now().toString());
         out.put("source", gateway.status());
@@ -53,13 +58,20 @@ public class SchemaDiscoveryService {
         boolean other = database != null && !database.isBlank() && !database.equals(gateway.status().database());
         for (String name : gateway.listCollectionNames(database).stream().sorted().toList()) {
             if (name.startsWith("system.")) continue;
+            if (only != null && !only.isEmpty() && !only.contains(name)) continue;
             collections.add(describe(other ? database + ReadOnlyMongoGateway.DB_SEPARATOR + name : name, sampleSize));
         }
         if (other) out.put("database", database);
         out.put("collections", collections);
         out.put("mappingCheck", mappingCheck(collections));
         if (persist) {
-            app.getCollection("discovery_snapshots").insertOne(new Document(out).append("source", gateway.status().database()));
+            try {
+                app.getCollection("discovery_snapshots").insertOne(new Document(out).append("source", gateway.status().database()));
+            } catch (RuntimeException e) {   // e.g. a snapshot over the 16 MB document limit: still return the result
+                org.slf4j.LoggerFactory.getLogger(SchemaDiscoveryService.class)
+                        .warn("Discovery snapshot not saved: {}", e.getClass().getSimpleName());
+                out.put("snapshotSaved", false);
+            }
         }
         return out;
     }

@@ -36,7 +36,7 @@ public class PlatformConfig {
     public LifecycleConfig lifecycle = new LifecycleConfig();
     /** C&S Utilities → Journal Voucher screen data (one JV per processed scheme file). */
     public JournalVoucherConfig journalVoucher = new JournalVoucherConfig();
-    /** C&S Utilities → UPI Summary BDF screen data (BDF generated per UPI payout / MSR file). */
+    /** C&S Utilities → UPI Processing Summary BDF screen data (BDF generated per UPI payout / MSR file). */
     public BdfConfig upiSummaryBdf = new BdfConfig();
     /** Outgoing scheme file content: control totals per file (record-level matching uses reconciliationPairs). */
     public OutgoingFileDataConfig outgoingFileData = new OutgoingFileDataConfig();

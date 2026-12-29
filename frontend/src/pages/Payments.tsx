@@ -137,11 +137,11 @@ export default function Payments() {
             </span>
           </div>
         )}
-        <p className="ae-note">
+        <details className="ae-note"><summary>About this check</summary><p>
           Built from the C&amp;S transactions of {from} → {to}{data?.finishedAt ? ` (read ${fmtTime(data.finishedAt)})` : ''}: one payment = one merchant,
           payment release date-time and credit / debit. The C&amp;S payment reference number is not in the C&amp;S search data, so the UTR is shown when the
           transactions carry one. {data?.withoutPaymentDate ? `${groupDigits(data.withoutPaymentDate)} transactions have no payment release date yet.` : ''}
-        </p>
+        </p></details>
       </section>
     </>
   );

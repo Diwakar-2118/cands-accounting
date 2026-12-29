@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { clearCredentials, get, hasCredentials, send } from './api';
 import { fmtTime } from './format';
 import { MODULES, Me } from './types';
@@ -14,6 +14,10 @@ import QaAssist from './pages/QaAssist';
 import CandsTransactions from './pages/CandsTransactions';
 import AccountingEntry from './pages/AccountingEntry';
 import Payments from './pages/Payments';
+import SchemeFiles from './pages/SchemeFiles';
+import UpiBdf from './pages/UpiBdf';
+import Reports from './pages/Reports';
+import PaymentFiles from './pages/PaymentFiles';
 import TransactionDetail from './pages/TransactionDetail';
 import AccountingLedger from './pages/AccountingLedger';
 
@@ -50,6 +54,7 @@ export default function App() {
   };
   useEffect(refresh, []);
 
+  const location = useLocation();
   const [envs, setEnvs] = useState<EnvList | null>(null);
   const [version, setVersion] = useState(0);
   const [switching, setSwitching] = useState<string | null>(null);
@@ -92,25 +97,35 @@ export default function App() {
               <small>Validation &amp; Reconciliation</small>
             </div>
           </div>
-          <NavLink to="/" end>Dashboard</NavLink>
-          <NavLink to="/cands-transactions">C&amp;S Transactions</NavLink>
-          <NavLink to="/payments">Payments</NavLink>
-          <NavLink to="/accounting-entry">Accounting Entry</NavLink>
-          <NavLink to="/accounting-ledger">Accounting Ledger</NavLink>
-          <NavLink to="/exceptions">Exceptions</NavLink>
-          <NavLink to="/lifecycle">Transaction Lifecycle</NavLink>
-          {groups.map((g) => (
-            <div key={g}>
-              <div className="nav-group">{g}</div>
-              {NAV_MODULES.filter((m) => m.group === g).map((m) => (
-                <NavLink key={m.key} to={`/module/${m.key}`}>{m.label}</NavLink>
-              ))}
-            </div>
-          ))}
+          <NavLink to="/" end><i className="ni">◈</i>Dashboard</NavLink>
+          <div className="nav-group">C&amp;S</div>
+          <NavLink to="/cands-transactions"><i className="ni">⇄</i>Transactions</NavLink>
+          <NavLink to="/payments"><i className="ni">₹</i>Payments</NavLink>
+          <NavLink to="/lifecycle"><i className="ni">↻</i>Transaction Lifecycle</NavLink>
+          <div className="nav-group">Files</div>
+          <NavLink to="/scheme-files"><i className="ni">▤</i>Scheme Files</NavLink>
+          <NavLink to="/payment-files"><i className="ni">▦</i>Payment Files</NavLink>
+          <NavLink to="/reports"><i className="ni">▥</i>Reports</NavLink>
+          <NavLink to="/upi-summary-bdf"><i className="ni">◧</i>UPI Processing Summary BDF</NavLink>
+          <div className="nav-group">Accounting</div>
+          <NavLink to="/accounting-entry"><i className="ni">✎</i>Accounting Entry</NavLink>
+          <NavLink to="/accounting-ledger"><i className="ni">☰</i>Accounting Ledger</NavLink>
+          <NavLink to="/exceptions"><i className="ni">⚠</i>Exceptions</NavLink>
           <div className="nav-group">Platform</div>
-          <NavLink to="/executions">Execution History</NavLink>
-          <NavLink to="/setup">Configuration</NavLink>
-          <NavLink to="/qa-assist">Test &amp; Bug Generation</NavLink>
+          <NavLink to="/executions"><i className="ni">◷</i>Execution History</NavLink>
+          <NavLink to="/qa-assist"><i className="ni">✦</i>Test &amp; Bug Generation</NavLink>
+          <NavLink to="/setup"><i className="ni">⚙</i>Configuration</NavLink>
+          <details className="nav-more" open={location.pathname.startsWith('/module/') || undefined}>
+            <summary className="nav-group">Validation modules</summary>
+            {groups.map((g) => (
+              <div key={g}>
+                <div className="nav-sub">{g}</div>
+                {NAV_MODULES.filter((m) => m.group === g).map((m) => (
+                  <NavLink key={m.key} to={`/module/${m.key}`}><i className="ni">•</i>{m.label}</NavLink>
+                ))}
+              </div>
+            ))}
+          </details>
         </nav>
         <main className="main">
           <div className="topbar appbar">
@@ -133,9 +148,10 @@ export default function App() {
               )}
               {envs?.active && <LivePill env={envs} />}
             </div>
-            <span className="who">
-              {me.username} · {me.roles.join(', ')}
-              <button
+            <span className="who" title={me.roles.join(', ')}>
+              <span className="avatar" aria-hidden="true">{me.username.slice(0, 1).toUpperCase()}</span>
+              {me.username}
+              <button className="signout"
                 onClick={() => {
                   clearCredentials();
                   setMe(null);
@@ -151,6 +167,10 @@ export default function App() {
             <Route path="/cands-transactions" element={<CandsTransactions />} />
             <Route path="/cands-transactions/view" element={<TransactionDetail />} />
             <Route path="/payments" element={<Payments />} />
+            <Route path="/scheme-files" element={<SchemeFiles />} />
+            <Route path="/upi-summary-bdf" element={<UpiBdf />} />
+            <Route path="/reports" element={<Reports />} />
+            <Route path="/payment-files" element={<PaymentFiles />} />
             <Route path="/accounting-entry" element={<AccountingEntry />} />
             <Route path="/accounting-ledger" element={<AccountingLedger />} />
             <Route path="/exceptions" element={<Exceptions />} />

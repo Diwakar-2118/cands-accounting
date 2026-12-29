@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 public class SpaForwardController {
 
     /** Browser routes of the React app; keep in step with the permitAll list in SecurityConfig and App.tsx. */
-    @GetMapping({"/login", "/module/**", "/cands-transactions", "/cands-transactions/view", "/payments", "/accounting-ledger", "/accounting-entry", "/exceptions",
+    @GetMapping({"/login", "/module/**", "/cands-transactions", "/cands-transactions/view", "/payments", "/scheme-files", "/upi-summary-bdf", "/reports", "/payment-files", "/accounting-ledger", "/accounting-entry", "/exceptions",
             "/lifecycle", "/scheme-processor", "/executions", "/setup", "/qa-assist"})
     public String index() {
         return "forward:/index.html";

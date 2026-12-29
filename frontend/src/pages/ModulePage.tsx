@@ -40,6 +40,22 @@ export default function ModulePage() {
       {exec && !run && <div className="card">This module was not part of execution {exec.id}.</div>}
       {exec && run && (
         <>
+          {(name === 'OUTGOING_FILES' || name === 'INCOMING_FILES') && (
+            <div className="card sf-live">
+              Live check from the C&amp;S API: see <Link to={`/scheme-files${name === 'INCOMING_FILES' ? '?dir=INCOMING' : ''}`}>Scheme Files ›</Link>
+              {' '}for the files C&amp;S generated each day, checked against the daily outgoing plan.
+            </div>
+          )}
+          {name === 'REPORTS' && (
+            <div className="card sf-live">
+              Live check from the C&amp;S API: see <Link to="/reports">Reports ›</Link>
+            </div>
+          )}
+          {name === 'UPI_BDF' && (
+            <div className="card sf-live">
+              Live check from the C&amp;S API: see <Link to="/upi-summary-bdf">UPI Processing Summary BDF ›</Link>
+            </div>
+          )}
           <RunSummary run={run} executionId={exec.id} />
           {INVENTORY.includes(name) && <InventoryView run={run} />}
           {name === 'JOURNAL_VOUCHER' && <JournalVoucherView run={run} />}
@@ -271,7 +287,7 @@ function JournalVoucherView({ run }: { run: ModuleRun }) {
 function BdfView({ run }: { run: ModuleRun }) {
   const rows: InvRow[] = run.metrics.rows ?? [];
   return (
-    <Card title="UPI summary BDF">
+    <Card title="UPI Processing Summary BDF">
       <div className="grid kpis">
         {Object.entries(run.metrics.totals ?? {}).map(([k, v]) => (
           <Kpi key={k} label={humanize(k)} kpi={{ value: v }} alertWhenPositive={k === 'bdfNotGenerated'} />

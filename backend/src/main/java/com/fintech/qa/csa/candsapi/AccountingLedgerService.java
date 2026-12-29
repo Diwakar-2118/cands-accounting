@@ -282,6 +282,38 @@ public class AccountingLedgerService {
         return out;
     }
 
+    /** The single postings behind one Accounting Entry row (one ledger, day and description), for drill-down to C&S. */
+    public Map<String, Object> ledgerEntryItems(LocalDate from, LocalDate to, String ledgerName, String day, String description) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (!lookup.available()) {
+            out.put("state", "UNAVAILABLE");
+            return out;
+        }
+        if (to.isBefore(from)) throw new IllegalArgumentException("'to' is before 'from'");
+        if (from.plusDays(31).isBefore(to)) throw new IllegalArgumentException("At most 31 days per request");
+        if (!postingRules.ledgers().contains(ledgerName)) throw new IllegalArgumentException("Unknown ledger: " + ledgerName);
+        Job job = job(from, to, false);
+        out.put("state", job.state);
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (AccountingLookup.Entry e : job.entries) {
+            if (!postingRules.postsTo(ledgerName, e.description(), e.side())) continue;
+            if (!java.util.Objects.equals(e.description(), description)) continue;
+            String d = e.postedAt() == null ? "" : e.postedAt().toInstant().atZone(IST).toLocalDate().toString();
+            if (!d.equals(day == null ? "" : day)) continue;
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("rrn", e.rrn());
+            m.put("side", e.side());
+            m.put("line", e.line());
+            m.put("amount", amount(e.amount()).toPlainString());
+            m.put("currency", e.currency());
+            m.put("postedAt", e.postedAt() == null ? null : e.postedAt().toInstant().toString());
+            items.add(m);
+        }
+        items.sort(Comparator.comparing((Map<String, Object> m) -> String.valueOf(m.get("postedAt"))));
+        out.put("items", items);
+        return out;
+    }
+
     private static final class Totals {
         long debitCount;
         long creditCount;
