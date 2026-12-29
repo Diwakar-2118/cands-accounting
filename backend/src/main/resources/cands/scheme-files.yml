@@ -14,7 +14,9 @@ nameTimestamp: { regex: "^(\\d{7}_\\d{2})", format: "yyDDDHH_mm", toleranceMinut
 transactions:
   salesDayOffset: -1
   lifeCycleStatus: [PRESENTMENT]
-  txnStatus: [SUCCESS]
+  # 2026-12-29: 2636309_31CARDINTVISA_001.txt held 49 sales (TC05): all 48 PRESENTMENT/SUCCESS sales of 28-12 plus the
+  # one PRESENTMENT/AUTHORIZED sale (found by ARN); FAILED and PREAUTH_REQUESTED ones were not in it.
+  txnStatus: [SUCCESS, AUTHORIZED]
 
 # when: DAILY – generated every day (Visa was generated on 26-12 with no sales on 25-12)
 #       WHEN_TRANSACTIONS – generated only when the file group has eligible sales the day before

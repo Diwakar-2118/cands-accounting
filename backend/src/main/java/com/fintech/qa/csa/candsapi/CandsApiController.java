@@ -124,6 +124,28 @@ public class CandsApiController {
         return service.sourceFields();
     }
 
+    /** One scheme file, report or payment file downloaded from C&S as it is (read-only, not stored). */
+    @GetMapping("/api/cands-api/files/download")
+    public org.springframework.http.ResponseEntity<byte[]> downloadFile(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam String name, @RequestParam String flag) throws Exception {
+        try {
+            CandsApiService.FileDownload f = service.downloadFile(date, name, flag);
+            return org.springframework.http.ResponseEntity.ok()
+                    .header("Content-Disposition", org.springframework.http.ContentDisposition.attachment().filename(f.fileName()).build().toString())
+                    .header("Cache-Control", "no-store")
+                    .contentType(org.springframework.http.MediaType.APPLICATION_OCTET_STREAM)
+                    .body(f.body());
+        } catch (java.util.NoSuchElementException e) {
+            return org.springframework.http.ResponseEntity.status(404).header("Content-Type", "text/plain").body(e.getMessage().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (IllegalArgumentException e) {
+            return org.springframework.http.ResponseEntity.badRequest().header("Content-Type", "text/plain").body(e.getMessage().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            return org.springframework.http.ResponseEntity.status(502).header("Content-Type", "text/plain")
+                    .body(CandsApiService.describeError(e).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+    }
+
     /** One C&S transaction with its life cycle (records sharing its RRN). */
     @GetMapping("/api/cands-api/transaction")
     public Map<String, Object> transaction(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,

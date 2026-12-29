@@ -5,7 +5,7 @@
  */
 const TABS: Record<string, string> = {
   dashboard: 'Dashboard', payments: 'Payments', 'payment-files': 'Payment Files', reports: 'Reports',
-  'scheme-files': 'Scheme Files', 'upi-summary-bdf': 'UPI Processing Summary BDF', 'accounting-entry': 'Accounting Entry',
+  'scheme-files': 'Scheme Files', 'upi-summary-bdf': 'UPI Processing Summary BDF',
   'accounting-ledger': 'Accounting Ledger', exceptions: 'Exceptions', executions: 'Execution History', 'qa-assist': 'Test & Bug Generation',
 };
 

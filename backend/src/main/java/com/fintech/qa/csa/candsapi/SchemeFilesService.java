@@ -107,8 +107,11 @@ public class SchemeFilesService {
     private final Plan plan;
     private final Map<String, Cached> cache = new ConcurrentHashMap<>();
 
-    public SchemeFilesService(CandsApiService api) {
+    private final SchemeFileBugs bugs;
+
+    public SchemeFilesService(CandsApiService api, org.springframework.beans.factory.ObjectProvider<SchemeFileBugs> bugs) {
         this.api = api;
+        this.bugs = bugs.getIfAvailable();
         this.plan = load(new ClassPathResource("cands/scheme-files.yml"));
     }
 
@@ -155,8 +158,9 @@ public class SchemeFilesService {
             }
         }
         Map<LocalDate, Map<String, Long>> eligible = null;
+        List<JsonNode> txns = null;
         if (plan.transactions != null) {
-            List<JsonNode> txns = api.rows(from.plusDays(plan.transactions.salesDayOffset), to.plusDays(plan.transactions.salesDayOffset));
+            txns = api.rows(from.plusDays(plan.transactions.salesDayOffset), to.plusDays(plan.transactions.salesDayOffset));
             if (txns != null) eligible = eligible(plan.transactions, txns);
         }
         out.put("state", "READY");
@@ -164,7 +168,28 @@ public class SchemeFilesService {
         out.put("fetchedAt", c.at());
         out.put("transactionsState", plan.transactions == null ? "NOT_USED" : eligible == null ? "LOADING" : "READY");
         out.putAll(check(plan, c.rows(), from, to, LocalDateTime.now(CandsApiService.IST), eligible));
+        if (txns != null) attachTransactions(plan, out, txns);
+        if (bugs != null && eligible != null) {
+            try {
+                bugs.record(s.code(), out);
+            } catch (Exception e) {
+                log.warn("Scheme file bugs for {} {}..{} not recorded: {}", s.code(), from, to, e.getMessage());
+            }
+        }
         return out;
+    }
+
+    /** Checks yesterday and today every 15 minutes, so a missing or wrong file is raised as a bug without anyone opening the page. */
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelayString = "${platform.scheme-files.bug-check-ms:900000}",
+            initialDelayString = "${platform.scheme-files.bug-check-initial-ms:120000}")
+    public void scheduledCheck() {
+        if (bugs == null) return;
+        LocalDate today = LocalDate.now(CandsApiService.IST);
+        try {
+            schemeFiles(today.minusDays(1), today, false);
+        } catch (Exception e) {
+            log.warn("Scheduled scheme file check failed: {}", e.getMessage());
+        }
     }
 
     private List<FileRow> fetch(ApiSettings s, LocalDate from, LocalDate to) throws Exception {
@@ -240,6 +265,60 @@ public class SchemeFilesService {
             out.computeIfAbsent(d, k -> new LinkedHashMap<>()).merge(flag, 1L, Long::sum);
         }
         return out;
+    }
+
+    /** The C&S transaction fields shown with a file (no card number, BIN, last 4 or customer data). */
+    static Map<String, Object> txnView(JsonNode n) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", t(n, "id"));
+        m.put("rrn", t(n, "rrn"));
+        m.put("arn", t(n, "arn"));
+        m.put("sale", t(n, "salesDateTime"));
+        JsonNode amt = n.path("txnAmount");
+        m.put("amount", amt.isObject() ? (amt.path("value").isMissingNode() ? null : amt.path("value").asDouble()) : amt.isNumber() ? amt.asDouble() : null);
+        m.put("currency", amt.isObject() ? t(amt, "code") : t(n, "currencyCodeTxn"));
+        m.put("merchantName", t(n, "merchantName"));
+        m.put("merchantNumber", t(n, "merchantNumber"));
+        m.put("terminalNumber", t(n, "terminalNumber"));
+        m.put("scheme", t(n, "schemeCode"));
+        m.put("platform", t(n, "platformType"));
+        m.put("lifeCycleStatus", t(n, "lifeCycleStatus"));
+        m.put("txnStatus", t(n, "txnStatus"));
+        return m;
+    }
+
+    /**
+     * Adds to each planned outgoing file the C&S transactions it should carry: the eligible sales of its file group
+     * on the day before (sales day), with their count and total.
+     */
+    @SuppressWarnings("unchecked")
+    static void attachTransactions(Plan plan, Map<String, Object> out, List<JsonNode> txns) {
+        if (plan.transactions == null) return;
+        Map<String, List<JsonNode>> byDayFlag = new LinkedHashMap<>();
+        for (JsonNode n : txns) {
+            String flag = t(n, "fileFlag"), sale = t(n, "salesDateTime");
+            if (flag == null || sale == null || sale.length() < 10) continue;
+            if (!plan.transactions.lifeCycleStatus.isEmpty() && !plan.transactions.lifeCycleStatus.contains(t(n, "lifeCycleStatus"))) continue;
+            if (!plan.transactions.txnStatus.isEmpty() && !plan.transactions.txnStatus.contains(t(n, "txnStatus"))) continue;
+            byDayFlag.computeIfAbsent(sale.substring(0, 10) + "|" + flag, k -> new ArrayList<>()).add(n);
+        }
+        Map<String, Item> items = new LinkedHashMap<>();
+        plan.expected.forEach(i -> items.put(i.id, i));
+        plan.optional.forEach(i -> items.put(i.id, i));
+        for (Map<String, Object> v : (List<Map<String, Object>>) out.getOrDefault("files", List.of())) {
+            Item item = items.get(String.valueOf(v.get("expectedId")));
+            Object gen = v.get("generationDate");
+            if (item == null || item.transactionFlag == null || gen == null) continue;
+            LocalDate salesDay = LocalDate.parse(String.valueOf(gen)).plusDays(plan.transactions.salesDayOffset);
+            List<JsonNode> rows = new ArrayList<>(byDayFlag.getOrDefault(salesDay + "|" + item.transactionFlag, List.of()));
+            rows.sort(Comparator.comparing((JsonNode n) -> String.valueOf(t(n, "salesDateTime"))));
+            List<Map<String, Object>> views = rows.stream().map(SchemeFilesService::txnView).toList();
+            v.put("salesDay", salesDay.toString());
+            v.put("transactionGroup", item.transactionFlag);
+            v.put("txnCount", views.size());
+            v.put("txnAmount", Math.round(views.stream().mapToDouble(x -> x.get("amount") instanceof Number d ? d.doubleValue() : 0).sum() * 100) / 100.0);
+            v.put("txns", views);
+        }
     }
 
     static Map<String, Object> check(Plan plan, List<FileRow> files, LocalDate from, LocalDate to, LocalDateTime now) {
@@ -338,6 +417,8 @@ public class SchemeFilesService {
                     if (!item.scheduled(day)) st = "NOT_SCHEDULED";
                     else if (onlyWithTxns && txns != null && txns == 0) st = "NOT_NEEDED";
                     else if (day.equals(now.toLocalDate())) { st = "PENDING"; pending++; }
+                    // a file needed only when there were sales cannot be judged until the sales are read
+                    else if (onlyWithTxns && plan.transactions != null && eligible == null) st = "CHECKING";
                     else { st = "MISSING"; missing++; }
                 } else if (hits.stream().allMatch(h -> Boolean.TRUE.equals(fileOk.get(h)))) {
                     st = "GENERATED";
@@ -348,6 +429,10 @@ public class SchemeFilesService {
                 }
                 m.put("status", st);
                 if (item.note != null && !"GENERATED".equals(st)) m.put("note", item.note);
+                if (eligible != null) {
+                    Map<String, Object> defect = defect(item, st, txns, salesDay, hits, fileOk, fileViews);
+                    if (defect != null) m.put("defect", defect);
+                }
                 items.add(m);
             }
             Map<String, Object> dv = new LinkedHashMap<>();
@@ -402,6 +487,55 @@ public class SchemeFilesService {
         out.put("files", fileViews);
         out.put("plan", planView);
         return out;
+    }
+
+    /**
+     * The bug a day's planned file shows against the C&S sales of the day before, or null: not generated although
+     * it was due (with the sales it should carry), generated with a failed check, or a sales-only file generated
+     * although C&S had no eligible sales that day. Judged only when the sales were read.
+     */
+    static Map<String, Object> defect(Item item, String status, Long txns, LocalDate salesDay, List<FileRow> hits,
+                                      Map<FileRow, Boolean> fileOk, List<Map<String, Object>> fileViews) {
+        String sales = txns == null ? "?" : String.valueOf(txns);
+        String salesText = txns == null ? "" : txns + " eligible C&S sale" + (txns == 1 ? "" : "s") + " on " + salesDay;
+        Map<String, Object> d = new LinkedHashMap<>();
+        switch (status) {
+            case "MISSING" -> {
+                d.put("rule", "SF-MISSING");
+                d.put("field", "Outgoing file");
+                d.put("expected", item.name + (txns == null ? " (daily)" : " carrying " + sales + " sales of " + salesDay));
+                d.put("actual", "Not generated");
+                d.put("reason", item.name + " was not generated" + (txns == null || txns == 0 ? "" : " although there were " + salesText));
+            }
+            case "FAILED" -> {
+                List<String> why = new ArrayList<>();
+                for (Map<String, Object> v : fileViews) {
+                    if (hits.stream().noneMatch(h -> java.util.Objects.equals(h.id(), v.get("id")))) continue;
+                    @SuppressWarnings("unchecked") List<Map<String, Object>> checks = (List<Map<String, Object>>) v.get("checks");
+                    checks.stream().filter(c -> !Boolean.TRUE.equals(c.get("ok"))).forEach(c -> why.add(v.get("fileName") + ": " + c.get("detail")));
+                }
+                d.put("rule", "SF-CHECK-FAILED");
+                d.put("field", "File checks");
+                d.put("expected", "Status, flag, time in name and pair all correct");
+                d.put("actual", String.join("; ", why));
+                d.put("reason", item.name + " failed its checks: " + String.join("; ", why));
+            }
+            case "GENERATED" -> {
+                if (!"WHEN_TRANSACTIONS".equals(item.when) || txns == null || txns > 0) return null;
+                d.put("rule", "SF-COUNT");
+                d.put("field", "Transaction count");
+                d.put("expected", "No file: 0 eligible C&S sales on " + salesDay);
+                d.put("actual", hits.size() + " file" + (hits.size() == 1 ? "" : "s") + " generated");
+                d.put("reason", item.name + " was generated although C&S had no eligible sales on " + salesDay);
+            }
+            default -> {
+                return null;
+            }
+        }
+        d.put("transactions", txns);
+        d.put("salesDay", salesDay == null ? null : salesDay.toString());
+        d.put("files", hits.stream().map(FileRow::fileName).toList());
+        return d;
     }
 
     /** 2636209_31… → 2026 day 362 09:31 must equal the generation time (and the File Time column). */

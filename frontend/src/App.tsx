@@ -12,7 +12,6 @@ import Executions from './pages/Executions';
 import Setup from './pages/Setup';
 import QaAssist from './pages/QaAssist';
 import CandsTransactions from './pages/CandsTransactions';
-import AccountingEntry from './pages/AccountingEntry';
 import Payments from './pages/Payments';
 import SchemeFiles from './pages/SchemeFiles';
 import UpiBdf from './pages/UpiBdf';
@@ -94,7 +93,6 @@ export default function App() {
             <Mark />
             <div>
               C&amp;S → Accounting
-              <small>Validation &amp; Reconciliation</small>
             </div>
           </div>
           <NavLink to="/" end className={({ isActive }) => (isActive || location.pathname.startsWith('/dashboard/') ? 'active' : '')}><i className="ni">◈</i>Dashboard</NavLink>
@@ -107,7 +105,6 @@ export default function App() {
           <NavLink to="/reports"><i className="ni">▥</i>Reports</NavLink>
           <NavLink to="/upi-summary-bdf"><i className="ni">◧</i>UPI Processing Summary BDF</NavLink>
           <div className="nav-group">Accounting</div>
-          <NavLink to="/accounting-entry"><i className="ni">✎</i>Accounting Entry</NavLink>
           <NavLink to="/accounting-ledger"><i className="ni">☰</i>Accounting Ledger</NavLink>
           <NavLink to="/exceptions"><i className="ni">⚠</i>Exceptions</NavLink>
           <div className="nav-group">Platform</div>
@@ -172,7 +169,6 @@ export default function App() {
             <Route path="/upi-summary-bdf" element={<UpiBdf />} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/payment-files" element={<PaymentFiles />} />
-            <Route path="/accounting-entry" element={<AccountingEntry />} />
             <Route path="/accounting-ledger" element={<AccountingLedger />} />
             <Route path="/exceptions" element={<Exceptions />} />
             <Route path="/lifecycle" element={<Lifecycle />} />

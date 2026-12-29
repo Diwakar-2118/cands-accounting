@@ -96,8 +96,7 @@ export default function Dashboard() {
     <>
       <div className="recon-top">
         <div>
-          <h1>
-            Reconciliation
+          <h1 className="recon-h1-plain">
             {env.list?.activeName && <span className="env-chip">{env.list.activeName}</span>}
             {liveRange && tab === 'overview' && <span className="live-pill live"><i />Live</span>}
           </h1>

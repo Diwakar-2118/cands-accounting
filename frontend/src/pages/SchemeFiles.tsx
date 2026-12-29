@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { get, qs } from '../api';
 import { ErrorBox } from '../components';
 import { checkNotes, downloadCsv } from '../download';
+import { CandsFileButton, FileTxn, FileTxns } from '../candsFiles';
 import { fmtTime, istDate } from '../format';
 
 type Check = { rule: string; ok: boolean; detail: string };
@@ -10,8 +11,10 @@ type FileView = {
   id: string; generationDate: string | null; generatedAt: string | null; fileName: string; fileStatus: string;
   fileFlag: string; fileTime: string; direction: 'OUTGOING' | 'INCOMING'; expectedId?: string; expectedName?: string;
   status: 'OK' | 'FAILED' | 'UNEXPECTED' | 'ATTENTION' | 'INFO'; checks: Check[];
+  salesDay?: string; transactionGroup?: string; txnCount?: number; txnAmount?: number; txns?: FileTxn[];
 };
-type DayItem = { id: string; name: string; expected: boolean; files: string[]; runs: number; status: string; note?: string; transactions?: number | null; salesDay?: string };
+type DayItem = { id: string; name: string; expected: boolean; files: string[]; runs: number; status: string; note?: string; transactions?: number | null; salesDay?: string;
+  defect?: { rule: string; reason: string }; bug?: { id: string; rule: string; status: string } };
 type Day = { date: string; weekday: string; items: DayItem[]; unexpected: number; incoming: number; salesDay?: string; otherGroups?: Record<string, number> };
 type PlanItem = { id: string; name: string; flag: string; daily: boolean; days: string[]; note?: string };
 type Result = {
@@ -25,14 +28,22 @@ const SIZES = [25, 50, 100];
 const ddmmyyyy = (iso?: string | null) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '');
 const TONE: Record<string, string> = {
   OK: 'good', GENERATED: 'good', FAILED: 'bad', MISSING: 'bad', UNEXPECTED: 'warn', ATTENTION: 'warn',
-  PENDING: 'muted', NOT_SCHEDULED: 'muted', NOT_NEEDED: 'muted', INFO: 'muted',
+  PENDING: 'muted', NOT_SCHEDULED: 'muted', NOT_NEEDED: 'muted', INFO: 'muted', CHECKING: 'muted',
 };
 const LABEL: Record<string, string> = {
   OK: 'Checked', GENERATED: 'Generated', FAILED: 'Failed', MISSING: 'Missing', UNEXPECTED: 'Not in plan',
-  ATTENTION: 'Not processed', PENDING: 'Not yet today', NOT_SCHEDULED: 'Not scheduled', NOT_NEEDED: 'No sales – not needed', INFO: '—',
+  ATTENTION: 'Not processed', PENDING: 'Not yet today', NOT_SCHEDULED: 'Not scheduled', NOT_NEEDED: 'No sales – not needed', INFO: '—', CHECKING: 'Checking sales…',
 };
 const RULE: Record<string, string> = { STATUS: 'Status', FLAG: 'File flag', NAME_TIME: 'Time in name', PAIR: '.ipm / .blk pair', PLAN: 'Daily plan' };
 const Badge = ({ s }: { s: string }) => <span className={`badge ${TONE[s] ?? 'muted'}`}>{LABEL[s] ?? s}</span>;
+
+/** The bug a day's planned file raised (or why it could not be raised), linked to its Exceptions record. */
+function BugLink({ it }: { it: DayItem }) {
+  const b = it.bug;
+  if (!b) return <small className="sf-bug" title={it.defect?.reason}>✕ {it.defect?.reason}</small>;
+  const label = b.status === 'OPEN' ? 'Bug raised' : b.status === 'FALSE_POSITIVE' ? 'Marked false positive' : b.status === 'ACKNOWLEDGED' ? 'Bug acknowledged' : 'Bug';
+  return <Link className={`sf-bug ${b.status === 'OPEN' ? '' : 'quiet'}`} title={it.defect?.reason} to={`/exceptions?module=OUTGOING_FILES&ruleId=${encodeURIComponent(b.rule)}`}>✕ {label}</Link>;
+}
 
 /** C&S Scheme Files (read-only from the C&S API) with the daily outgoing-file check. */
 export default function SchemeFiles() {
@@ -66,6 +77,12 @@ export default function SchemeFiles() {
       .finally(() => setBusy(false));
   };
   useEffect(() => load(), [from, to]);
+  // the C&S sales behind the counts load in the background: look again until they are in
+  useEffect(() => {
+    if (data?.state !== 'READY' || data.transactionsState !== 'LOADING') return;
+    const t = setTimeout(() => load(), 10000);
+    return () => clearTimeout(t);
+  }, [data]);
 
   const s = data?.summary ?? {};
   const files = (data?.files ?? []).filter((f) => (dir === 'ALL' || f.direction === dir) && (!flag || f.fileFlag === flag));
@@ -115,6 +132,7 @@ export default function SchemeFiles() {
               <div className={s.failed ? 'bad' : ''}><span>Failed checks</span><b>{s.failed ?? 0}</b><small>status, time or pair wrong</small></div>
               <div><span>Not yet today</span><b>{s.pending ?? 0}</b><small>{today === to ? 'expected later today' : 'only for today'}</small></div>
               <div className={s.unexpected ? 'warn' : ''}><span>Not in plan</span><b>{s.unexpected ?? 0}</b><small>outgoing files not expected</small></div>
+              <div className={s.bugs ? 'bad' : ''}><span>Bugs raised</span><b>{s.bugs ?? 0}</b><small>{s.bugs ? <Link to="/exceptions?module=OUTGOING_FILES&status=OPEN">open in Exceptions ›</Link> : 'file vs yesterday\'s sales'}</small></div>
               <div className={s.incomingAttention ? 'warn' : ''}><span>Incoming not processed</span><b>{s.incomingAttention ?? 0}</b><small>of {s.incomingFiles ?? 0} incoming files</small></div>
             </div>
 
@@ -139,7 +157,8 @@ export default function SchemeFiles() {
                             const it = d.items.find((i) => i.id === c.id);
                             return (
                               <td key={c.id} title={[...(it?.files ?? []), it?.note ?? ''].filter(Boolean).join('\n')}>
-                                {it ? <><Badge s={it.status} />{it.runs > 1 && <small className="muted"> ×{it.runs}</small>}{it.transactions != null && <small className="muted sf-sales"> {it.transactions} sale{it.transactions === 1 ? '' : 's'}</small>}</> : <span className="muted">–</span>}
+                                {it ? <><Badge s={it.status} />{it.runs > 1 && <small className="muted"> ×{it.runs}</small>}{it.transactions != null ? <small className="sf-sales" title={`C&S ${c.name.startsWith('Visa') ? 'Visa' : 'Mastercard'} transactions of ${ddmmyyyy(it.salesDay)} (PRESENTMENT; SUCCESS or AUTHORIZED) that this file carries`}><b>{it.transactions}</b> txn{it.transactions === 1 ? '' : 's'} <span className="muted">· {ddmmyyyy(it.salesDay).slice(0, 5)}</span></small>
+                                  : data.transactionsState === 'LOADING' && <small className="muted sf-sales">counting txns…</small>}{it.defect && <BugLink it={it} />}</> : <span className="muted">–</span>}
                               </td>
                             );
                           })}
@@ -157,19 +176,19 @@ export default function SchemeFiles() {
             <div className="ae-table-wrap">
               <table className="ae-table pay-table">
                 <thead>
-                  <tr><th>Generation Date</th><th>File Name</th><th>File Status</th><th>File Flag</th><th>File Time</th><th>Check</th></tr>
+                  <tr><th>Generation Date</th><th>File Name</th><th>File Status</th><th>File Flag</th><th>File Time</th><th className="dl-col">Report</th></tr>
                 </thead>
                 <tbody>
                   {shown.map((f) => (
                     <Fragment key={f.id + f.fileName}>
-                      <tr className={f.checks.length ? 'ae-row' + (open === f.id ? ' open' : '') : ''}
-                          onClick={() => f.checks.length && setOpen(open === f.id ? null : f.id)}>
-                        <td>{f.checks.length ? <span className="ae-caret">›</span> : <span className="ae-caret" />}{ddmmyyyy(f.generationDate)}</td>
-                        <td className="mono">{f.fileName}</td>
+                      <tr className={f.checks.length || f.txns ? 'ae-row' + (open === f.id ? ' open' : '') : ''}
+                          onClick={() => (f.checks.length || f.txns) && setOpen(open === f.id ? null : f.id)}>
+                        <td>{f.checks.length || f.txns ? <span className="ae-caret">›</span> : <span className="ae-caret" />}{ddmmyyyy(f.generationDate)}</td>
+                        <td className="mono">{f.fileName}{!['OK', 'INFO'].includes(f.status) && <> <Badge s={f.status} /></>}{f.txnCount != null && <small className="muted ft-count">{f.txnCount} txn{f.txnCount === 1 ? '' : 's'}</small>}</td>
                         <td>{f.fileStatus}</td>
                         <td>{f.fileFlag}</td>
                         <td>{f.fileTime}</td>
-                        <td><Badge s={f.status} /></td>
+                        <td className="dl-col"><CandsFileButton date={f.generationDate} name={f.fileName} flag={f.fileFlag} /></td>
                       </tr>
                       {open === f.id && (
                         <tr className="ae-detail">
@@ -180,6 +199,8 @@ export default function SchemeFiles() {
                                 <li key={c.rule}><span className={c.ok ? 'sf-ok' : 'sf-bad'}>{c.ok ? '✓' : '✗'}</span> <b>{RULE[c.rule] ?? c.rule}</b> – {c.detail}</li>
                               ))}
                             </ul>
+                            <FileTxns txns={f.txns} count={f.txnCount} amount={f.txnAmount} salesDay={f.salesDay}
+                              caption={f.transactionGroup && f.salesDay ? `${f.transactionGroup} sales of ${ddmmyyyy(f.salesDay)} (PRESENTMENT; SUCCESS or AUTHORIZED)` : undefined} />
                           </td>
                         </tr>
                       )}
@@ -210,8 +231,8 @@ export default function SchemeFiles() {
 
             <details className="ae-note"><summary>About this check</summary><p>
               Read-only from the C&amp;S API ({data.environment}){data.fetchedAt ? ` · read ${fmtTime(data.fetchedAt)}` : ''}.
-              Daily plan: {data.source}. Sales counts are the C&amp;S transactions of the day before (PRESENTMENT, SUCCESS) per file group
-              {data.transactionsState === 'LOADING' ? ' – still loading, refresh in a moment' : ''}; Mastercard and domestic off-us files are needed only when there were such sales, Visa every day. Checks: status is OUTGOINGFILE_GENERATED_SUCCESSFULLY, flag matches the scheme,
+              Daily plan: {data.source}. Transaction counts are the C&amp;S transactions of the day before (PRESENTMENT; SUCCESS or AUTHORIZED) per file group
+              {data.transactionsState === 'LOADING' ? ' – still loading; the page updates by itself' : ''}; Mastercard and domestic off-us files are needed only when there were such sales, Visa every day. Checks: status is OUTGOINGFILE_GENERATED_SUCCESSFULLY, flag matches the scheme,
               the time in the file name (yyDDDHH_mm) equals the generation time and File Time, and every .ipm has its .blk.
               {Array.from(new Set((data.plan ?? []).map((p) => p.note).filter(Boolean))).map((n) => ` ${n}.`)}
             </p></details>

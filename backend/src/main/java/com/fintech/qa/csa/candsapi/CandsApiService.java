@@ -611,6 +611,51 @@ public class CandsApiService {
         return j;
     }
 
+    /** A file as the C&S application serves it for download. */
+    public record FileDownload(String fileName, String contentType, byte[] body) {}
+
+    private static final java.util.regex.Pattern SAFE_NAME = java.util.regex.Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,200}");
+    private static final java.util.regex.Pattern SAFE_FLAG = java.util.regex.Pattern.compile("[A-Z][A-Z0-9_]{0,60}");
+
+    /**
+     * One scheme file, report or payment file, read from C&S exactly as its own screens download it:
+     * GET /api/clearing/reports/download/{generation date}/{file name}/{file flag}. Read-only; the bytes are passed
+     * through and never stored or logged (scheme files carry card numbers).
+     */
+    public FileDownload downloadFile(java.time.LocalDate date, String fileName, String fileFlag) throws Exception {
+        if (fileName == null || !SAFE_NAME.matcher(fileName).matches() || fileName.contains(".."))
+            throw new IllegalArgumentException("Not a C&S file name");
+        if (fileFlag == null || !SAFE_FLAG.matcher(fileFlag).matches()) throw new IllegalArgumentException("Not a C&S file flag");
+        ApiSettings s = apiSettings();
+        if (s == null || !s.configured()) throw new IllegalStateException("Enter the C&S API settings on the Configuration page");
+        String url = s.candsUrl() + "/api/clearing/reports/download/" + date + "/" + fileName + "/" + fileFlag;
+        FileDownload f = get(url, fileName, token(s, false));
+        if (f == null) f = get(url, fileName, token(s, true));
+        if (f == null) throw new IllegalStateException("C&S refused the UAM token for the file download (401/403)");
+        return f;
+    }
+
+    private FileDownload get(String url, String fallbackName, String bearer) throws Exception {
+        var req = new org.apache.hc.client5.http.classic.methods.HttpGet(url);
+        req.setHeader("Accept", "*/*");
+        req.setHeader("Authorization", "Bearer " + bearer);
+        return http.execute(req, r -> {
+            int code = r.getCode();
+            byte[] body = r.getEntity() == null ? new byte[0] : org.apache.hc.core5.http.io.entity.EntityUtils.toByteArray(r.getEntity());
+            if (code == 401 || code == 403) return null;
+            if (code == 404) throw new java.util.NoSuchElementException("C&S says the file is not present");
+            if (code != 200) throw new IllegalStateException("C&S file download returned HTTP " + code);
+            String name = fallbackName;
+            var cd = r.getFirstHeader("Content-Disposition");
+            if (cd != null) {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("filename=\"?([^\";]+)\"?").matcher(cd.getValue());
+                if (m.find() && SAFE_NAME.matcher(m.group(1).trim()).matches()) name = m.group(1).trim();
+            }
+            var ct = r.getFirstHeader("Content-Type");
+            return new FileDownload(name, ct == null ? "application/octet-stream" : ct.getValue(), body);
+        });
+    }
+
     static String describeError(Exception e) {
         return explain(e);
     }

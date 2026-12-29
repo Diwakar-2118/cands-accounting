@@ -4,13 +4,14 @@ import { get, qs } from '../api';
 import { txnBase } from '../txnLinks';
 import { ErrorBox } from '../components';
 import { checkNotes, downloadCsv } from '../download';
+import { CandsFileButton } from '../candsFiles';
 import { fmtTime, groupDigits, istDate } from '../format';
 
 type Check = { rule: string; ok: boolean; detail: string; info?: boolean };
 type Txn = { id: string; rrn: string; sale: string | null; released: string | null; status: string; net: string };
 type PFile = {
   id: string; generationDate: string; generatedAt: string; fileName: string; kind: string;
-  merchantNumber: string | null; merchantName: string | null; direction: string | null; fileStatus: string; fileTime: string;
+  merchantNumber: string | null; merchantName: string | null; direction: string | null; fileStatus: string; fileFlag?: string; fileTime: string;
   txnCount?: number; txnAmount?: string; txns?: Txn[]; status: 'OK' | 'FAILED' | 'UNMATCHED'; checks: Check[];
 };
 type Payout = { merchantNumber: string; merchantName: string; direction: string; paymentDate: string; paymentStatus: string; count: number; netAmount: string; rrn?: string | null };
@@ -154,19 +155,19 @@ export default function PaymentFiles() {
             <div className="ae-table-wrap">
               <table className="ae-table pay-table">
                 <thead>
-                  <tr><th>Generated</th><th>File Name</th><th>Kind</th><th>Merchant</th><th>Side</th><th>C&amp;S transactions</th><th>Check</th></tr>
+                  <tr><th>Generated</th><th>File Name</th><th>Kind</th><th>Merchant</th><th>Side</th><th>C&amp;S transactions</th><th className="dl-col">Report</th></tr>
                 </thead>
                 <tbody>
                   {shown.map((f) => (
                     <Fragment key={f.id}>
                       <tr className={'ae-row' + (open === f.id ? ' open' : '')} onClick={() => setOpen(open === f.id ? null : f.id)}>
                         <td><span className="ae-caret">›</span>{dt(f.generatedAt)}</td>
-                        <td className="mono">{f.fileName}</td>
+                        <td className="mono">{f.fileName}{!['OK', 'INFO'].includes(f.status) && <> <span className={`badge ${TONE[f.status]}`}>{LABEL[f.status]}</span></>}</td>
                         <td>{KIND[f.kind] ?? f.kind}</td>
                         <td>{f.merchantName ? <>{f.merchantName}<br /><small className="muted mono">{f.merchantNumber}</small></> : <span className="mono">{f.merchantNumber ?? '–'}</span>}</td>
                         <td>{f.direction === 'CREDIT' ? 'Credit' : f.direction === 'DEBIT' ? 'Debit' : '–'}</td>
                         <td>{f.txnAmount ? <>{rupees(f.txnAmount)} <small className="muted">· {f.txnCount} txns</small></> : <span className="muted">–</span>}</td>
-                        <td><span className={`badge ${TONE[f.status]}`}>{LABEL[f.status]}</span></td>
+                        <td className="dl-col"><CandsFileButton date={f.generationDate} name={f.fileName} flag={f.fileFlag} /></td>
                       </tr>
                       {open === f.id && (
                         <tr className="ae-detail"><td colSpan={7}>

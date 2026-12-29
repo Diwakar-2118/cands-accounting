@@ -331,6 +331,7 @@ function AccountingRing({ r }: { r: Result }) {
 const STATUS_BADGE: Record<string, string> = { SUCCESS: 'good', FAILED: 'bad' };
 
 function RecentTable({ r }: { r: Result }) {
+  const navigate = useNavigate();
   const rows = r.latest.slice(0, 8);
   return (
     <div className="rcard">
@@ -339,12 +340,11 @@ function RecentTable({ r }: { r: Result }) {
         <div className="table-scroll">
           <table className="recent">
             <thead>
-              <tr><th>Transaction id</th><th>Date &amp; time</th><th>Platform</th><th>Scheme</th><th className="num">Amount</th><th>Status</th><th>Accounting</th></tr>
+              <tr><th>Date &amp; time</th><th>Platform</th><th>Scheme</th><th className="num">Amount</th><th>Status</th><th>Accounting</th></tr>
             </thead>
             <tbody>
               {rows.map((t) => (
-                <tr key={t.id + t.salesDateTime}>
-                  <td className="mono"><Link to={listUrl(r.from, r.to, { q: t.id })}>{t.id}</Link></td>
+                <tr key={t.id + t.salesDateTime} className="txn-click" title="Open this transaction" onClick={() => navigate(listUrl(r.from, r.to, { q: t.id }))}>
                   <td style={{ whiteSpace: 'nowrap' }}>{t.salesDateTime.replace('T', ' ').slice(0, 19)}</td>
                   <td><span className="pill">{t.platformType}</span></td>
                   <td>{t.schemeCode}</td>

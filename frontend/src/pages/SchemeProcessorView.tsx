@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { qs } from '../api';
 import { Card, ErrorBox, useApi } from '../components';
 import { fmtDateTime, groupDigits } from '../format';
@@ -272,6 +272,7 @@ const ACC_BADGE: Record<string, [string, string]> = {
 function TransactionRecords({ sel, currency, executionId, accountingValidated, onClear }: {
   sel: Selection; currency: string; executionId: string; accountingValidated: boolean; onClear: () => void;
 }) {
+  const navigate = useNavigate();
   const [quick, setQuick] = useState<Quick>('');
   const [offset, setOffset] = useState(0);
   useEffect(() => setOffset(0), [quick]);
@@ -313,7 +314,6 @@ function TransactionRecords({ sel, currency, executionId, accountingValidated, o
         <table>
           <thead>
             <tr>
-              <th>Transaction ID</th>
               <th>Date &amp; time</th>
               <th>Scheme</th>
               <th>Processor</th>
@@ -329,12 +329,8 @@ function TransactionRecords({ sel, currency, executionId, accountingValidated, o
               const [tone, label] = STATUS_BADGE[r.statusClass] ?? ['muted', r.statusClass];
               const [aTone, aLabel] = ACC_BADGE[r.accountingStatus] ?? ['muted', r.accountingStatus];
               return (
-                <tr key={`${r.transactionId}-${i}`} className={`txn-row ${tone}`}>
-                  <td className="mono">
-                    {r.transactionId ? (
-                      <Link to={`/lifecycle?ref=${encodeURIComponent(r.transactionId)}&executionId=${encodeURIComponent(executionId)}`}>{r.transactionId}</Link>
-                    ) : '—'}
-                  </td>
+                <tr key={`${r.transactionId}-${i}`} className={`txn-row ${tone}${r.transactionId ? ' txn-click' : ''}`} title={r.transactionId ? 'Open transaction life cycle' : undefined}
+                  onClick={() => r.transactionId && navigate(`/lifecycle?ref=${encodeURIComponent(r.transactionId)}&executionId=${encodeURIComponent(executionId)}`)}>
                   <td>{fmtDateTime(r.transactionDate)}</td>
                   <td>{r.scheme ?? '—'}</td>
                   <td>{r.processor ?? '—'}</td>

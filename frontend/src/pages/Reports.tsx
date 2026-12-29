@@ -3,12 +3,14 @@ import { useSearchParams } from 'react-router-dom';
 import { get, qs } from '../api';
 import { ErrorBox } from '../components';
 import { checkNotes, downloadCsv } from '../download';
+import { CandsFileButton, FileTxn, FileTxns } from '../candsFiles';
 import { fmtTime, istDate } from '../format';
 
 type Check = { rule: string; ok: boolean; detail: string; info?: boolean };
 type Report = {
   id: string; generationDate: string; generatedAt: string; fileName: string; reportType: string; fileStatus: string;
-  fileTime: string; status: 'OK' | 'FAILED'; checks: Check[];
+  fileTime: string; fileFlag?: string; status: 'OK' | 'FAILED'; checks: Check[];
+  outgoingFiles?: string[]; txnCount?: number; txnAmount?: number; txns?: FileTxn[];
 };
 type Cell = { status: string; runs: number; files: string[] };
 type Day = { date: string; weekday: string; reports: number; cells: Record<string, Cell> };
@@ -125,22 +127,24 @@ export default function Reports() {
             <h3 className="sf-h">Reports <span className="muted">({files.length})</span>{type && <button type="button" className="ae-link" onClick={() => set({ type: '' })}>Show all</button>}</h3>
             <div className="ae-table-wrap">
               <table className="ae-table pay-table">
-                <thead><tr><th>Generation Date</th><th>File Name</th><th>File Status</th><th>File Time</th><th>Check</th></tr></thead>
+                <thead><tr><th>Generation Date</th><th>File Name</th><th>File Status</th><th>File Time</th><th className="dl-col">Report</th></tr></thead>
                 <tbody>
                   {shown.map((f) => (
                     <Fragment key={f.id}>
                       <tr className={'ae-row' + (open === f.id ? ' open' : '')} onClick={() => setOpen(open === f.id ? null : f.id)}>
                         <td><span className="ae-caret">›</span>{ddmmyyyy(f.generationDate)}</td>
-                        <td className="mono">{f.fileName}</td>
+                        <td className="mono">{f.fileName}{!['OK', 'INFO'].includes(f.status) && <> <span className={`badge ${TONE[f.status]}`}>{LABEL[f.status]}</span></>}{f.txnCount != null && <small className="muted ft-count">{f.txnCount} txn{f.txnCount === 1 ? '' : 's'}</small>}</td>
                         <td>{f.fileStatus}</td>
                         <td>{f.fileTime}</td>
-                        <td><span className={`badge ${TONE[f.status]}`}>{LABEL[f.status]}</span></td>
+                        <td className="dl-col"><CandsFileButton date={f.generationDate} name={f.fileName} flag={f.fileFlag} /></td>
                       </tr>
                       {open === f.id && (
                         <tr className="ae-detail"><td colSpan={5}>
                           <ul className="sf-checks">
                             {f.checks.map((c) => <li key={c.rule}><span className={c.ok ? 'sf-ok' : c.info ? 'muted' : 'sf-bad'}>{c.ok ? '✓' : c.info ? '·' : '✗'}</span> <b>{RULE[c.rule] ?? c.rule}</b> – {c.detail}</li>)}
                           </ul>
+                          <FileTxns txns={f.txns} count={f.txnCount} amount={f.txnAmount}
+                            caption={f.outgoingFiles?.length ? `carried by ${f.outgoingFiles.join(', ')}` : undefined} />
                         </td></tr>
                       )}
                     </Fragment>

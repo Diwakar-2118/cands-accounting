@@ -755,7 +755,11 @@ table.recent a { color: var(--accent-ink); text-decoration: none; }
 .sf-bad { color: #d03b3b; font-weight: 700; }
 .sf-live { border-left: 3px solid #eb6834; }
 .sf-live a { color: #eb6834; font-weight: 600; }
-.sf-sales { display: block; font-size: 11px; margin-top: 2px; }
+.sf-sales { display: block; font-size: 11.5px; margin-top: 3px; color: #374151; }
+.sf-sales b { font-weight: 700; color: #111827; }
+.sf-bug, .ae-table a.sf-bug { display: block; margin-top: 4px; font-size: 11.5px; font-weight: 600; color: #c62f30; text-decoration: none; white-space: normal; max-width: 200px; }
+a.sf-bug:hover { text-decoration: underline; }
+.sf-bug.quiet, .ae-table a.sf-bug.quiet { color: #6b7280; font-weight: 500; }
 .sf-other { font-size: 12px; color: #5a5f66; white-space: normal !important; max-width: 260px; }
 .bdf-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .bdf-stats > div { cursor: pointer; }
@@ -922,3 +926,23 @@ details.ae-note p { margin: 8px 0 0; padding: 10px 12px; background: #f9fafb; bo
 .td-sources .td-acq { margin-top: 0; }
 .pr-focus { font-size: 13px; margin-left: 8px; }
 .pr-focus b { color: #c2410c; }
+
+/* per-file report download (Scheme Files, Reports, Payment Files) */
+.dl-col { width: 1%; white-space: nowrap; text-align: right; }
+.row-dl { padding: 5px 12px; border: 1px solid #f6c3a5; border-radius: 8px; background: #fff; color: #c2410c; font-family: inherit; font-size: 12.5px; font-weight: 600; line-height: 1.2; cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s; }
+.row-dl:hover { background: #fff4ec; border-color: #c2410c; }
+.row-dl:focus-visible { outline: 2px solid #e2580f; outline-offset: 2px; }
+td.mono .badge { margin-left: 6px; font-family: inherit; }
+.row-dl:disabled { color: #cbd5e1; border-color: #e5e7eb; cursor: default; background: #fff; }
+.row-dl.err { color: #c62f30; border-color: #f3b4b4; }
+.ft-count { display: block; font-family: inherit; font-size: 11px; margin-top: 2px; }
+.ft-wrap { margin-top: 10px; cursor: default; }
+.ft-head { font-size: 13px; margin-bottom: 6px; }
+.ft-table td, .ft-table th { white-space: nowrap; }
+.ft-table .num { text-align: right; }
+.ft-empty { margin: 8px 0 0; }
+
+/* rows that open the transaction (the id itself is shown on the details page) */
+tr.txn-click { cursor: pointer; }
+tr.txn-click:hover td { background: #fff7f1; }
+.recon-h1-plain > :first-child { margin-left: 0; }

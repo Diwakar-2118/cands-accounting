@@ -99,4 +99,29 @@ class SchemeFilesServiceTest {
         assertEquals(2L, s.get("failed"));      // MC .ipm failed; DOMOFFUS .ipm lacks its .blk
         assertTrue(((List<?>) r.get("plan")).size() >= 5);
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void defectsAgainstYesterdaysSalesBecomeBugs() {
+        // 21-12: MC due (4 sales on 20-12) but missing; Visa generated. 22-12: MC generated with 0 MC sales on 21-12.
+        Map<LocalDate, Map<String, Long>> sales = Map.of(LocalDate.parse("2026-12-20"), Map.of("CARDINTMASTER", 4L),
+                LocalDate.parse("2026-12-21"), Map.of("CARDINTVISA", 2L));
+        List<FileRow> files = List.of(
+                out("2635509_31CARDINTVISA_001.txt", "2026-12-21T09:31:10.1", "OUTGOING_VISA"),
+                out("2635609_31CARDINTMASTER_01.ipm", "2026-12-22T09:31:19.3", "OUTGOING_MC"),
+                out("2635609_31CARDINTMASTER_01.blk", "2026-12-22T09:31:19.4", "OUTGOING_MC"),
+                out("2635609_31CARDINTVISA_001.txt", "2026-12-22T09:31:10.1", "OUTGOING_VISA"));
+        Map<String, Object> r = SchemeFilesService.check(plan, files, LocalDate.parse("2026-12-21"), LocalDate.parse("2026-12-22"),
+                LocalDateTime.parse("2026-12-28T10:00:00"), sales);
+        Map<String, Object> missing = (Map<String, Object>) item(r, "2026-12-21", "MC-INT-IPM").get("defect");
+        assertEquals("SF-MISSING", missing.get("rule"));
+        assertTrue(String.valueOf(missing.get("reason")).contains("4 eligible C&S sales on 2026-12-20"));
+        assertEquals("SF-COUNT", ((Map<String, Object>) item(r, "2026-12-22", "MC-INT-IPM").get("defect")).get("rule"));
+        assertEquals(null, item(r, "2026-12-22", "VISA-TXT").get("defect"));
+        assertEquals(null, item(r, "2026-12-21", "VISA-TXT").get("defect"));      // Visa is daily: no sales is fine
+        // without the sales read, nothing is judged
+        Map<String, Object> noSales = SchemeFilesService.check(plan, files, LocalDate.parse("2026-12-21"), LocalDate.parse("2026-12-21"),
+                LocalDateTime.parse("2026-12-28T10:00:00"));
+        assertEquals(null, item(noSales, "2026-12-21", "MC-INT-IPM").get("defect"));
+    }
 }

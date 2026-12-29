@@ -96,15 +96,49 @@ public class ReportsService {
         out.put("state", "READY");
         out.put("environment", s.code());
         out.put("fetchedAt", c.at());
-        out.putAll(check(c.reports(), c.files(), from, to, LocalDateTime.now(CandsApiService.IST), outgoingSales(from, to)));
+        Map<String, Object> sf;
+        try {
+            sf = schemeFiles.schemeFiles(from, to, false);
+        } catch (RuntimeException e) {
+            sf = Map.of();
+        }
+        out.putAll(check(c.reports(), c.files(), from, to, LocalDateTime.now(CandsApiService.IST), outgoingSales(sf)));
+        attachTransactions(out, sf);
         return out;
+    }
+
+    /**
+     * Adds to each Mastercard / Visa report the C&S transactions of the outgoing file(s) it reports on: the same-day
+     * Visa .txt, or the Mastercard .ipm files (international and domestic off-us), as the Scheme Files check found them.
+     */
+    @SuppressWarnings("unchecked")
+    static void attachTransactions(Map<String, Object> out, Map<String, Object> sf) {
+        Map<String, List<Map<String, Object>>> byDayFlag = new LinkedHashMap<>();
+        Map<String, List<String>> sourceFiles = new LinkedHashMap<>();
+        for (Map<String, Object> f : (List<Map<String, Object>>) sf.getOrDefault("files", List.of())) {
+            String id = String.valueOf(f.get("expectedId"));
+            if (!(f.get("txns") instanceof List<?> t) || !(id.equals("VISA-TXT") || id.startsWith("MC-") && id.endsWith("-IPM"))) continue;
+            String key = f.get("generationDate") + "|" + f.get("fileFlag");
+            byDayFlag.computeIfAbsent(key, k -> new ArrayList<>()).addAll((List<Map<String, Object>>) t);
+            sourceFiles.computeIfAbsent(key, k -> new ArrayList<>()).add(String.valueOf(f.get("fileName")));
+        }
+        for (Map<String, Object> v : (List<Map<String, Object>>) out.getOrDefault("files", List.of())) {
+            String link = OUTGOING_LINK.get(String.valueOf(v.get("reportType")));
+            if (link == null) continue;
+            String key = v.get("generationDate") + "|" + link;
+            List<Map<String, Object>> t = byDayFlag.get(key);
+            if (t == null) continue;
+            v.put("outgoingFiles", sourceFiles.get(key));
+            v.put("txnCount", t.size());
+            v.put("txnAmount", Math.round(t.stream().mapToDouble(x -> x.get("amount") instanceof Number d ? d.doubleValue() : 0).sum() * 100) / 100.0);
+            v.put("txns", t);
+        }
     }
 
     /** Sales carried by the outgoing files per day (OUTGOING_MC / OUTGOING_VISA), from the Scheme Files check; null if not known yet. */
     @SuppressWarnings("unchecked")
-    private Map<LocalDate, Map<String, Long>> outgoingSales(LocalDate from, LocalDate to) {
+    private Map<LocalDate, Map<String, Long>> outgoingSales(Map<String, Object> sf) {
         try {
-            Map<String, Object> sf = schemeFiles.schemeFiles(from, to, false);
             if (!"READY".equals(sf.get("transactionsState"))) return null;
             Map<LocalDate, Map<String, Long>> out = new TreeMap<>();
             for (Map<String, Object> day : (List<Map<String, Object>>) sf.getOrDefault("days", List.of())) {
@@ -220,6 +254,7 @@ public class ReportsService {
             v.put("generationDate", r.day().toString());
             v.put("generatedAt", r.localTxnDate());
             v.put("fileName", r.fileName());
+            v.put("fileFlag", r.fileFlag());
             v.put("reportType", n.type());
             v.put("fileStatus", r.fileStatus());
             v.put("fileTime", r.fileTime());

@@ -181,7 +181,6 @@ function LatestTable({ rows }: { rows: Txn[] }) {
         <thead>
           <tr>
             <th>Time</th>
-            <th>Transaction id</th>
             <th>Platform</th>
             <th>Scheme</th>
             <th>Status</th>
@@ -193,7 +192,6 @@ function LatestTable({ rows }: { rows: Txn[] }) {
           {rows.map((t) => (
             <tr key={t.id + t.salesDateTime}>
               <td className="mono" style={{ whiteSpace: 'nowrap' }}>{t.salesDateTime.replace('T', ' ').slice(0, 19)}</td>
-              <td className="mono" style={{ fontSize: 12 }}>{t.id}</td>
               <td>{t.platformType}</td>
               <td>{t.schemeCode}</td>
               <td className={statusTone(t.txnStatus)}><b>{t.txnStatus === '(missing)' ? 'no status' : t.txnStatus}</b></td>

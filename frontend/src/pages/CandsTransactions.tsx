@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { get, qs } from '../api';
 import { tabHome, txnBase } from '../txnLinks';
 import { Card, ErrorBox } from '../components';
@@ -66,7 +66,6 @@ const money = (m?: Record<string, string>) =>
 /** Columns of the list; only C&S business fields (no customer or card data is ever fetched into the platform). */
 const COLUMNS: { key: string; label: string; cls?: string }[] = [
   { key: 'salesDateTime', label: 'Sales time', cls: 'mono' },
-  { key: 'id', label: 'Transaction id', cls: 'mono' },
   { key: 'platformType', label: 'Platform' },
   { key: 'schemeCode', label: 'Scheme' },
   { key: 'paymentMode', label: 'Payment mode' },
@@ -85,6 +84,7 @@ const COLUMNS: { key: string; label: string; cls?: string }[] = [
 /** Transactions behind the dashboard counts, opened by clicking a platform, scheme or status. */
 export default function CandsTransactions() {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const today = istDate(0);
   const from = params.get('from') || today;
   const to = params.get('to') || from;
@@ -228,7 +228,8 @@ export default function CandsTransactions() {
               </thead>
               <tbody>
                 {data.rows.map((t, i) => (
-                  <tr key={(t.id ?? '') + i} className={t.txnStatus === 'FAILED' ? 'failed' : ''}>
+                  <tr key={(t.id ?? '') + i} className={'txn-click' + (t.txnStatus === 'FAILED' ? ' failed' : '')} title={t.id ? 'Open transaction details' : undefined}
+                    onClick={(e) => { if (t.id && !(e.target as HTMLElement).closest('a,button')) navigate(txnUrl(t.id, from, to)); }}>
                     {COLUMNS.map((c) => (
                       <td key={c.key} className={c.cls ?? ''} style={{ whiteSpace: c.key === 'accounting' ? 'normal' : 'nowrap', minWidth: c.key === 'accounting' ? 220 : undefined }}>
                         <Cell col={c.key} t={t} onPick={set} from={from} to={to} />
