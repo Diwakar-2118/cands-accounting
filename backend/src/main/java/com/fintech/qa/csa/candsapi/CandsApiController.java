@@ -23,10 +23,12 @@ public class CandsApiController {
     private final UpiBdfService upiBdf;
     private final ReportsService reports;
     private final PaymentFilesService paymentFiles;
+    private final AcqTransactionService acq;
 
     public CandsApiController(CandsApiService service, AccountingLedgerService ledger, SchemeFilesService schemeFiles,
                               FieldMatchService fieldMatch, UpiBdfService upiBdf,
-                              ReportsService reports, PaymentFilesService paymentFiles) {
+                              ReportsService reports, PaymentFilesService paymentFiles, AcqTransactionService acq) {
+        this.acq = acq;
         this.reports = reports;
         this.paymentFiles = paymentFiles;
         this.fieldMatch = fieldMatch;
@@ -128,6 +130,14 @@ public class CandsApiController {
                                            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                            @RequestParam String id) {
         return service.transaction(from, to, id);
+    }
+
+    /** The acquiring (Acq) record of a C&S transaction, found by RRN, compared with the C&S record (read-only). */
+    @GetMapping("/api/cands-api/transaction/acq")
+    public Map<String, Object> transactionAcq(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                              @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                              @RequestParam String id) {
+        return acq.validate(from, to, id);
     }
 
     /** Merchant payments: transactions of the dates grouped by payment reference (utr). */

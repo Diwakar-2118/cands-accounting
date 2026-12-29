@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { get, qs } from '../api';
+import { txnBase } from '../txnLinks';
 import { isAdmin, useMe } from '../App';
 import { Card } from '../components';
 import { groupDigits, istDate } from '../format';
@@ -72,7 +73,7 @@ const LIVE_POLL_MS = 30_000;
 
 /** Link to the transaction list for these dates and filters. */
 export const listUrl = (from: string, to: string, f: Record<string, string | undefined>) =>
-  `/cands-transactions${qs({ from, to, ...f })}`;
+  `${txnBase()}${qs({ from, to, ...f })}`;
 
 export const money = (m?: Record<string, string>) =>
   !m || Object.keys(m).length === 0 ? '—' : Object.entries(m).map(([c, v]) => `${c} ${groupDigits(v)}`).join(' · ');

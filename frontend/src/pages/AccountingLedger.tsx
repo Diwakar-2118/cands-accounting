@@ -19,6 +19,7 @@ type LedgerRow = {
   collection: string;
   cands: 'IN' | 'NOT_IN' | 'CHECKING' | 'UNKNOWN';
   ttCode?: string;
+  ruleId?: string;
   expectedLedger?: string | null;
   ruleCheck?: 'OK' | 'WRONG_SIDE' | 'RULE_INCOMPLETE';
   candsTxn?: { id: string; platformType: string; schemeCode: string; txnStatus: string; salesDateTime: string; merchantName: string; amount: string };
@@ -46,11 +47,14 @@ type Ledger = {
   collections?: string[];
   lines?: string[];
   postingRules?: PostingPlatform[];
+  withoutRule?: (Totals & { description: string })[];
+  rulesFor?: string | null;
+  rulesForPlatforms?: string[];
 };
 type PostingRule = {
-  ttCode: string; category: string; debitLedger: string; creditLedger: string; group: string; flag?: string | null;
+  id: string; ttCode: string; module?: string | null; posted?: string[]; category: string; debitLedger: string; creditLedger: string; group: string; flag?: string | null;
   debitCount: number; debit: string; creditCount: number; credit: string; wrongSide: number; groupDifference?: string;
-  status: 'NOT_POSTED' | 'BALANCED' | 'UNBALANCED' | 'WRONG_SIDE' | 'RULE_INCOMPLETE';
+  status: 'NOT_POSTED' | 'BALANCED' | 'UNBALANCED' | 'WRONG_SIDE' | 'RULE_INCOMPLETE' | 'POSTED';
 };
 type PostingPlatform = { code: string; name: string; candsPlatform: string; source: string; rules: PostingRule[] };
 const RULE_STATUS: Record<PostingRule['status'], [string, string, string]> = {
@@ -59,6 +63,7 @@ const RULE_STATUS: Record<PostingRule['status'], [string, string, string]> = {
   WRONG_SIDE: ['bad', 'Wrong side', 'Posted on a side the rule has no ledger for'],
   RULE_INCOMPLETE: ['warn', 'Rule incomplete', 'The supplied table misses a ledger for this category'],
   NOT_POSTED: ['muted', 'Not posted', 'No entry of this category in these dates'],
+  POSTED: ['good', 'Posted', 'One-legged entry; the table gives no other leg to balance it against'],
 };
 
 const PAGE = 200;
@@ -183,7 +188,7 @@ export default function AccountingLedger() {
             {data?.postingRules?.map((pl) => (
               <optgroup key={pl.code} label={`${pl.code} – ${pl.name}`}>
                 <option value={pl.code}>All {pl.name} entries</option>
-                {pl.rules.map((r) => <option key={r.ttCode} value={r.ttCode}>{r.ttCode} · {r.category}</option>)}
+                {pl.rules.map((r) => <option key={r.id} value={r.id}>{r.ttCode} · {r.category}</option>)}
               </optgroup>
             ))}
             <optgroup label="Checks">
@@ -218,7 +223,9 @@ export default function AccountingLedger() {
       </div>
 
       {data?.postingRules && data.postingRules.length > 0 && (
-        <PostingRulesPanel platforms={data.postingRules} active={p('tt')} onPick={(tt) => set({ tt })} />
+        <PostingRulesPanel key={data.rulesFor ?? ''} platforms={data.postingRules} withoutRule={data.withoutRule ?? []} active={p('tt')} onPick={(tt) => set({ tt })}
+          focus={data.rulesFor ?? null} focusPlatforms={data.rulesForPlatforms ?? []}
+          onDescription={(d) => set({ description: d, tt: undefined })} />
       )}
 
       <div className="gl-table-wrap">
@@ -264,7 +271,7 @@ export default function AccountingLedger() {
                 <td className="num">{num(r.debit)}</td>
                 <td className="num">{num(r.credit)}</td>
                 <td className="num">{num(r.balance)}</td>
-                <td>{r.ttCode ? <button className="link mono" onClick={() => set({ tt: r.ttCode })}>{r.ttCode}</button> : <span className="muted">—</span>}</td>
+                <td>{r.ttCode ? <button className="link mono" onClick={() => set({ tt: r.ruleId ?? r.ttCode })}>{r.ttCode}</button> : <span className="muted">—</span>}</td>
                 <td className="gl-ledger">
                   {r.ruleCheck === 'WRONG_SIDE' ? <span className="badge bad" title="The posting rule has no ledger on this side">✗ {r.side?.toLowerCase()} not expected</span>
                     : r.ruleCheck === 'RULE_INCOMPLETE' ? <span className="badge warn" title="Ledger missing in the supplied table">ledger not supplied</span>
@@ -328,10 +335,64 @@ export default function AccountingLedger() {
 }
 
 /** Posting rules per platform with what was actually posted in the dates; a row click filters the ledger. */
-function PostingRulesPanel({ platforms, active, onPick }: { platforms: PostingPlatform[]; active: string; onPick: (tt: string | undefined) => void }) {
+function PostingRulesPanel({ platforms: allPlatforms, withoutRule, active, onPick, onDescription, focus, focusPlatforms }: {
+  platforms: PostingPlatform[]; withoutRule: (Totals & { description: string })[]; active: string;
+  onPick: (tt: string | undefined) => void; onDescription: (d: string) => void;
+  focus: string | null; focusPlatforms: string[];
+}) {
+  // With an RRN / txn id searched: only the rule sets and TT codes that transaction posted.
+  const platforms = focus
+    ? allPlatforms.map((x) => ({ ...x, rules: x.rules.filter((r) => r.status !== 'NOT_POSTED') })).filter((x) => x.rules.length > 0)
+    : allPlatforms;
+  if (focus && platforms.length === 0 && withoutRule.length === 0) {
+    return (
+      <section className="pr-card">
+        <header className="pr-head"><span className="pr-toggle">Posting rules (TT codes)</span>
+          <span className="muted pr-sub">No accounting entries for “{focus}” in these dates.</span></header>
+      </section>
+    );
+  }
+  if (platforms.length === 0) return (
+    <section className="pr-card"><header className="pr-head"><span className="pr-toggle">Posting rules (TT codes)</span></header>
+      <PostingRulesNoTt withoutRule={withoutRule} onDescription={onDescription} /></section>
+  );
+  return <PostingRulesTabs platforms={platforms} withoutRule={withoutRule} active={active} onPick={onPick} onDescription={onDescription}
+    focus={focus} focusPlatforms={focusPlatforms} />;
+}
+
+function PostingRulesNoTt({ withoutRule, onDescription }: { withoutRule: (Totals & { description: string })[]; onDescription: (d: string) => void }) {
+  return (
+    <div className="pr-wrap">
+      <table className="pr-table">
+        <thead><tr><th>Entry description (as posted)</th><th className="num">Debit</th><th className="num">Credit</th><th>Check</th></tr></thead>
+        <tbody>
+          {withoutRule.map((d) => (
+            <tr key={d.description} onClick={() => onDescription(d.description)} title="Show these entries in the ledger below">
+              <td>{d.description}</td>
+              <td className="num">{d.debitCount ? <>{num(d.debit)}<small> · {d.debitCount}</small></> : ''}</td>
+              <td className="num">{d.creditCount ? <>{num(d.credit)}<small> · {d.creditCount}</small></> : ''}</td>
+              <td><span className="badge warn">Not in the TT-code tables</span></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="muted pr-note">These descriptions were posted but are not a category in any supplied TT-code table. Send their TT code and ledgers to have them checked.</p>
+    </div>
+  );
+}
+
+function PostingRulesTabs({ platforms, withoutRule, active, onPick, onDescription, focus, focusPlatforms }: {
+  platforms: PostingPlatform[]; withoutRule: (Totals & { description: string })[]; active: string;
+  onPick: (tt: string | undefined) => void; onDescription: (d: string) => void;
+  focus: string | null; focusPlatforms: string[];
+}) {
   const [open, setOpen] = useState(true);
-  const [tab, setTab] = useState(platforms[0].code);
+  const [tab, setTab] = useState((platforms.find((x) => x.code === 'SP') ?? platforms[0]).code);
   const pl = platforms.find((x) => x.code === tab) ?? platforms[0];
+  const [q, setQ] = useState('');
+  const needle = q.trim().toLowerCase();
+  const shown = pl.rules.filter((r) => !needle || [r.ttCode, r.category, r.module, r.debitLedger, r.creditLedger, ...(r.posted ?? [])]
+    .some((v) => (v ?? '').toLowerCase().includes(needle)));
   const issues = (x: PostingPlatform) => x.rules.filter((r) => r.status === 'UNBALANCED' || r.status === 'WRONG_SIDE').length;
   const posted = pl.rules.filter((r) => r.status !== 'NOT_POSTED').length;
   return (
@@ -341,28 +402,40 @@ function PostingRulesPanel({ platforms, active, onPick }: { platforms: PostingPl
         <nav className="pr-tabs">
           {platforms.map((x) => (
             <button key={x.code} type="button" className={x.code === pl.code ? 'on' : ''} onClick={() => { setTab(x.code); setOpen(true); }}>
-              {x.code} · {x.name}{issues(x) > 0 && <span className="badge-count">{issues(x)}</span>}
+              {x.name}{issues(x) > 0 && <span className="badge-count">{issues(x)}</span>}
             </button>
           ))}
+          {withoutRule.length > 0 && (
+            <button type="button" className={tab === 'NONE' ? 'on' : ''} onClick={() => { setTab('NONE'); setOpen(true); }}>
+              No TT code<span className="badge-count">{withoutRule.length}</span>
+            </button>
+          )}
         </nav>
-        <span className="muted pr-sub">{posted} of {pl.rules.length} categories posted in these dates · {pl.source}</span>
+        {focus
+          ? <span className="pr-focus">RRN <b className="mono">{focus}</b>{focusPlatforms.length > 0 && <> · processor <b>{focusPlatforms.join(', ')}</b></>}
+              <small className="muted"> · only this transaction's TT codes; clear the search to see all</small></span>
+          : tab !== 'NONE' && <span className="muted pr-sub">{posted} of {pl.rules.length} TT codes posted in these dates · {pl.source}</span>}
+        {open && tab !== 'NONE' && !focus && <input className="pr-search" placeholder="Find TT code, category or ledger…" value={q} onChange={(e) => setQ(e.target.value)} />}
       </header>
-      {open && (
+      {open && tab === 'NONE' && <PostingRulesNoTt withoutRule={withoutRule} onDescription={onDescription} />}
+      {open && tab !== 'NONE' && (
         <div className="pr-wrap">
           <table className="pr-table">
             <thead>
-              <tr><th>TT code</th><th>Category (entry description)</th><th>Debit ledger</th><th>Credit ledger</th>
+              <tr><th>TT code</th><th>Module</th><th>Category (entry description)</th><th>Debit ledger</th><th>Credit ledger</th>
                 <th className="num">Debit</th><th className="num">Credit</th><th>Check</th></tr>
             </thead>
             <tbody>
-              {pl.rules.map((r) => {
+              {shown.map((r) => {
                 const [cls, label, tip] = RULE_STATUS[r.status];
                 const child = r.group !== r.ttCode;
                 return (
-                  <tr key={r.ttCode} className={(active === r.ttCode ? 'on ' : '') + (r.status === 'NOT_POSTED' ? 'idle' : '')}
-                    onClick={() => onPick(active === r.ttCode ? undefined : r.ttCode)} title="Show these entries in the ledger below">
+                  <tr key={r.id} className={(active === r.id ? 'on ' : '') + (r.status === 'NOT_POSTED' ? 'idle' : '')}
+                    onClick={() => onPick(active === r.id ? undefined : r.id)} title="Show these entries in the ledger below">
                     <td className="mono">{r.ttCode}</td>
+                    <td className="muted">{r.module ?? ''}</td>
                     <td>{child && <span className="muted" title={`One-legged; balanced together with ${r.group}`}>↳ </span>}{r.category}
+                      {r.posted && r.posted.length > 0 && <div className="muted pr-posted">posted as “{r.posted.join('”, “')}”</div>}
                       {r.flag && <div className="pr-flag">⚑ {r.flag}</div>}</td>
                     <td>{r.debitLedger || <span className="muted">—</span>}</td>
                     <td>{r.creditLedger || <span className="muted">—</span>}</td>
@@ -381,7 +454,7 @@ function PostingRulesPanel({ platforms, active, onPick }: { platforms: PostingPl
           <p className="muted pr-note">
             Entries are matched to a rule by their description (= Category type). The accounting entries do not carry the ledger name,
             so the check covers side (debit / credit) and balance per entry group; “↳” rows post one leg and are balanced with the rule above them.
-            Mapping C&amp;S platform: {pl.candsPlatform}.
+            {pl.candsPlatform && <> C&amp;S platform: {pl.candsPlatform}.</>}
           </p>
         </div>
       )}

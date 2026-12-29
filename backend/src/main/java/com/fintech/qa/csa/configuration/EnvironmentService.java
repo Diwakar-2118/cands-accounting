@@ -65,7 +65,7 @@ public class EnvironmentService {
                              String caFile, String clientCertificateKeyFile, List<UrlEntry> urls,
                              Boolean liveSync, Integer liveSyncMinutes, Integer order,
                              String apiUamUrl, String apiCandsUrl, String apiUsername, String apiPassword,
-                             List<SchemeGroup> schemeGroups) {
+                             List<SchemeGroup> schemeGroups, String apiAcqUrl, String apiSwitchUrl) {
     }
 
     /** A dashboard scheme group: label + the exact schemeCode values returned by the C&S API. */
@@ -74,7 +74,7 @@ public class EnvironmentService {
 
     /** C&S application API access of one environment (password decrypted, server side only). */
     public record ApiSettings(String code, String uamUrl, String candsUrl, String username, String password,
-                              List<SchemeGroup> schemeGroups, int cacheMinutes) {
+                              List<SchemeGroup> schemeGroups, int cacheMinutes, String acqUrl, String switchUrl) {
         public boolean configured() {
             return uamUrl != null && candsUrl != null && username != null && password != null;
         }
@@ -140,6 +140,8 @@ public class EnvironmentService {
         m.put("updatedAt", d.getDate("updatedAt") == null ? null : d.getDate("updatedAt").toInstant());
         m.put("apiUamUrl", d.getString("apiUamUrl"));
         m.put("apiCandsUrl", d.getString("apiCandsUrl"));
+        m.put("apiAcqUrl", d.getString("apiAcqUrl"));
+        m.put("apiSwitchUrl", d.getString("apiSwitchUrl"));
         m.put("apiUsername", d.getString("apiUsername"));
         m.put("apiPasswordSet", d.containsKey("apiPasswordEnc"));
         m.put("schemeGroups", groupsOf(d));
@@ -153,7 +155,7 @@ public class EnvironmentService {
         if (d == null) return null;
         String pw = d.containsKey("apiPasswordEnc") && cipher != null ? cipher.decrypt(d.getString("apiPasswordEnc")) : null;
         return new ApiSettings(d.getString("_id"), d.getString("apiUamUrl"), d.getString("apiCandsUrl"), d.getString("apiUsername"),
-                pw, groupsOf(d), Math.max(1, d.getInteger("liveSyncMinutes", 15)));
+                pw, groupsOf(d), Math.max(1, d.getInteger("liveSyncMinutes", 15)), d.getString("apiAcqUrl"), d.getString("apiSwitchUrl"));
     }
 
     private static List<SchemeGroup> groupsOf(Document d) {
@@ -211,6 +213,8 @@ public class EnvironmentService {
         if (req.liveSyncMinutes() != null) d.put("liveSyncMinutes", Math.max(1, Math.min(1440, req.liveSyncMinutes())));
         if (req.apiUamUrl() != null) d.put("apiUamUrl", webAddress(req.apiUamUrl()));
         if (req.apiCandsUrl() != null) d.put("apiCandsUrl", webAddress(req.apiCandsUrl()));
+        if (req.apiAcqUrl() != null) d.put("apiAcqUrl", webAddress(req.apiAcqUrl()));
+        if (req.apiSwitchUrl() != null) d.put("apiSwitchUrl", webAddress(req.apiSwitchUrl()));
         if (req.apiUsername() != null) {
             if (!Objects.equals(blankToNull(req.apiUsername()), d.getString("apiUsername"))) d.remove("apiPasswordEnc");
             d.put("apiUsername", blankToNull(req.apiUsername()));

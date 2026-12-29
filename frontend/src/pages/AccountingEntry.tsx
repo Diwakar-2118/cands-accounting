@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { get, qs } from '../api';
+import { txnBase } from '../txnLinks';
 import { ErrorBox } from '../components';
 import { fmtTime, groupDigits, istDate } from '../format';
 
@@ -34,7 +35,7 @@ type Item = { rrn: string; side: string; line?: string; amount: string; currency
 const candsUrl = (rrn: string, day: string) => {
   const d = new Date(day + 'T00:00:00Z');
   d.setUTCDate(d.getUTCDate() - 30);
-  return `/cands-transactions?${new URLSearchParams({ from: d.toISOString().slice(0, 10), to: day, rrn })}`;
+  return `${txnBase()}?${new URLSearchParams({ from: d.toISOString().slice(0, 10), to: day, rrn })}`;
 };
 
 /** The postings behind one row, each linking to its C&S transaction. */

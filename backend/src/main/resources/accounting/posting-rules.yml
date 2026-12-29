@@ -57,9 +57,148 @@ platforms:
       - { ttCode: PU018, category: "PU PayU Charges — Expense", debit: "PayU Acquiring Expense_PU", credit: "Partner Payable_PU" }
       - { ttCode: PU019, category: "PU PayU Charges — GST", debit: "Input GST Receivable_PU", credit: "" }
 
+  # ---------------------------------------------------------------------------------------------------------------------
+  # SMART_PAY, UPI, Net Banking, Disputes, Rolling Reserve and Interchange JV tables supplied by the user on 2026-12-29.
+  # Ledger names and categories are copied as written in the tables (spelling included).
+  # posted   = the description as UAT actually posts it, where it differs from the table (seen 2026-12-22..28).
+  # group    = for a one-legged row: the TT code of the entry it is balanced with ("own" TT code = not balance-checked).
+  # moduleSuffix: entries of these modules are posted as "<category without (SMS & DMS)/(DMS)><suffix>",
+  #   e.g. "Purchase/Sale Transactions - Outgoing" (seen for TT09, TT10, TT16, TT19, TT28).
+  - code: SP
+    name: SMART_PAY
+    candsPlatform: SMART_PAY
+    source: "SMART_PAY accounting entries table (TT codes), supplied 2026-12-29"
+    moduleSuffix: { "Outgoing Claims": " - Outgoing", "Incoming Settlements": " - Incoming" }
+    rules:
+      - { ttCode: TT01, module: Switch, category: "Approved Transaction", debit: "Sundry Suspense_Merchant Acquiring", credit: "Sundry Suspense_Merchant Payable" }
+      - { ttCode: TT02, module: Switch, category: "Void", debit: "Sundry Suspense_Merchant Payable", credit: "Sundry Suspense_Merchant Acquiring" }
+      - { ttCode: TT03, module: Switch, category: "Refund", debit: "Sundry Suspense_Merchant Refund Receivable", credit: "Sundry Suspense_Merchant Refund Transactions" }
+      - { ttCode: TT04, module: Payment Processing, category: "Hold Transaction", debit: "Sundry Suspense_Merchant Payable", credit: "Sundry Suspense_Hold Transactions" }
+      - { ttCode: TT05, module: Payment Processing, category: "Hold Transaction Release", posted: ["Hold Transcation Release"], debit: "Sundry Suspense_Hold Transactions", credit: "Merchant Account" }
+      - { ttCode: TT65, module: Payment Processing, category: "Hold Transaction Release_MDR", posted: ["Hold Transcation Release_MDR"], group: TT05, debit: "", credit: "PL_MDR" }
+      - { ttCode: TT66, module: Payment Processing, category: "Hold Transaction Release_TAX", group: TT05, debit: "", credit: "Sundry Suspense_Taxes Collection Account" }
+      - { ttCode: TT06, module: Payment Processing, category: "Payment-Consolidated(1day)", posted: ["Payment-Consolidated(T+N)"], debit: "Sundry Suspense_Merchant Payable", credit: "Merchant Account",
+          flag: "Posted as \"Payment-Consolidated(T+N)\"; the table says (1day) – confirm it is the same entry" }
+      - { ttCode: TT58, module: Payment Processing, category: "Payment-Consolidated-MDR", group: TT06, debit: "", credit: "PL_MDR" }
+      - { ttCode: TT59, module: Payment Processing, category: "Payment-Consolidated-TAX", group: TT06, debit: "", credit: "Sundry Suspense_Taxes Collection Account" }
+      - { ttCode: TT07, module: Payment Processing, category: "Payment-Real Time", debit: "Sundry Suspense_Merchant Payable", credit: "Merchant Account" }
+      - { ttCode: TT60, module: Payment Processing, category: "Payment-Real Time-MDR", group: TT07, debit: "", credit: "PL_MDR", flag: "Highlighted in the source table" }
+      - { ttCode: TT61, module: Payment Processing, category: "Payment-Real Time-TAX", group: TT07, debit: "", credit: "Sundry Suspense_Taxes Collection Account", flag: "Highlighted in the source table" }
+      - { ttCode: TT08, module: Payment Processing, category: "Payment-Real Time(Void)", debit: "Merchant Account", credit: "Sundry Suspense_Merchant Payable" }
+      - { ttCode: TT62, module: Payment Processing, category: "Payment-Real Time(Void)-MDR", group: TT08, debit: "PL_MDR", credit: "" }
+      - { ttCode: TT63, module: Payment Processing, category: "Payment-Real Time(Void)-TAX", group: TT08, debit: "Sundry Suspense_Taxes Collection Account", credit: "" }
+      - { ttCode: TT09, module: Outgoing Claims, category: "Purchase/Sale Transactions", debit: "Sundry Debtors_Outgoing Claims Sales Transaction", credit: "Sundry Suspense_Merchant Acquiring" }
+      - { ttCode: TT10, module: Outgoing Claims, category: "Refund Transcation Processed(SMS & DMS)", debit: "Sundry Suspense_Merchant Refund Transactions", credit: "Sundry Debtors_Outgoing Claims Refund Transactions" }
+      - { ttCode: TT11, module: Outgoing Claims, category: "Credit Adjustment", group: TT11, debit: "", credit: "Sundry Suspense_ Credit Adjustments" }
+      - { ttCode: TT12, module: Outgoing Claims, category: "Debit Adjustment", group: TT12, debit: "Sundry Suspense_Debit Adjustments", credit: "" }
+      - { ttCode: TT13, module: Outgoing Claims, category: "Member Fund Collection(SMS & DMS)", group: TT13, debit: "Sundry Suspense_Outgoing Member Fee Collection", credit: "" }
+      - { ttCode: TT14, module: Outgoing Claims, category: "Member Fund Disbursement(SMS & DMS)", group: TT14, debit: "", credit: "Sundry Suspense_Outgoing Member Fee Disbursement" }
+      - { ttCode: TT15, module: Outgoing Claims, category: "Presentment Reversal(DMS)", group: TT15, debit: "", credit: "Sundry Debtors_Outgoing Claims Sales Transaction" }
+      - { ttCode: TT16, module: Incoming Settlements, category: "Purchase/Sale Transactions Settled", posted: ["Purchase/Sale Transcations Settled - Incoming"], group: TT16, debit: "", credit: "Sundry Debtors_Outgoing Claims Sales Transaction" }
+      - { ttCode: TT17, module: Incoming Settlements, category: "Returns or reversal of purchase/sale txn", debit: "Sundry Debtors_Outgoing Claims Sales Transaction", credit: "Sundry Suspense_Merchant Acquiring" }
+      - { ttCode: TT18, module: Incoming Settlements, category: "Representment against dispute/chareback received", debit: "Sundry Debtors_Outgoing Claims Sales Transaction", credit: "Sundry Debtors_Outgoing Claims Representment" }
+      - { ttCode: TT19, module: Incoming Settlements, category: "Interchange fee against the purchase txn settled", group: TT19, debit: "PL_Interchange Fee", credit: "" }
+      - { ttCode: TT20, module: Incoming Settlements, category: "Interchange fee(Return of sale ,dispute)", group: TT20, debit: "", credit: "PL_Interchange Fee" }
+      - { ttCode: TT21, module: Incoming Settlements, category: "Fee charged by network", group: TT21, debit: "PL_Network Fee", credit: "" }
+      - { ttCode: TT22, module: Incoming Settlements, category: "Fee Adjustment", debit: "Sundry Suspense_Outgoing Fee Adjustments", credit: "Sundry Suspense_Outgoing Fee Adjustments" }
+      - { ttCode: TT23, module: Incoming Settlements, category: "Monthly fee txn by the network", group: TT23, debit: "PL_Network Fee", credit: "" }
+      - { ttCode: TT24, module: Incoming Settlements, category: "Incoming Chargebacks", group: TT24, debit: "Sundry Debtors_Incoming Chargebacks", credit: "" }
+      - { ttCode: TT25, module: Incoming Settlements, category: "Net Amount Settled", debit: "Bank Account", credit: "Bank Account" }
+      - { ttCode: TT26, module: Incoming Settlements, category: "Refund Transaction Processed", debit: "Sundry Debtors_Outgoing Claims Refund Transactions", credit: "Sundry Debtors_Outgoing Claims Refund Transactions" }
+      - { ttCode: TT27, module: Incoming Settlements, category: "Member Fund Collection(SMS & DMS)", group: TT27, debit: "", credit: "Sundry Suspense_Outgoing Member Fee Collection" }
+      - { ttCode: TT28, module: Incoming Settlements, category: "Member Fund Disbursement(SMS & DMS)", group: TT28, debit: "Sundry Suspense_Outgoing Member Fee Disbursement", credit: "" }
+      - { ttCode: TT29, module: Incoming Settlements, category: "NPCI Fee Collection(SMS & DMS)", debit: "PL_Network Fee", credit: "PL_Network Fee" }
+      - { ttCode: TT30, module: Incoming Settlements, category: "NPCI Fee Disbursement(SMS & DMS)", debit: "PL_Network Fee", credit: "PL_Network Fee" }
+      - { ttCode: TT31, module: Incoming Settlements, category: "Credit Adjustment", group: TT31, debit: "Sundry Suspense_ Credit Adjustments", credit: "" }
+      - { ttCode: TT32, module: Incoming Settlements, category: "Debit Adjustment", group: TT32, debit: "", credit: "Sundry Suspense_ Debit Adjustments" }
+      - { ttCode: TT33, module: Dispute Management, category: "Dispute Transaction Recovery", debit: "Merchant Account", credit: "Sundry Suspense_Merchant Recoveries against disputes" }
+      - { ttCode: TT34, module: Dispute Management, category: "Dispute Resolution for non hold txn(Merchant Recovery)", debit: "Sundry Suspense_Merchant Recoveries against disputes", credit: "Sundry Debtors_Incoming Chargebacks" }
+      - { ttCode: TT35, module: Dispute Management, category: "Dispute resolution against hold transaction", debit: "Sundry Suspense_Hold Transactions", credit: "Sundry Debtors_Incoming Chargebacks" }
+      - { ttCode: TT36, module: Dispute Management, category: "Dispute resolution through rejection of dispute", debit: "Sundry Debtors_Outgoing Claims Representment", credit: "Sundry Debtors_Incoming Chargebacks" }
+      - { ttCode: TT64, module: Dispute Management, category: "Merchant payments against re-presentments", debit: "Sundry Suspense_Merchant Recoveries against disputes", credit: "Merchant account", flag: "Highlighted in the source table" }
+      - { ttCode: TT37, module: Fee & Surcharge, category: "Late Payment Fees", debit: "PL_Late Settlement fee", credit: "Bank Account" }
+      - { ttCode: TT38, module: Fee & Surcharge, category: "Fall back fee", debit: "PL_Fall back fee", credit: "Bank Account" }
+      - { ttCode: TT39, module: Fee & Surcharge, category: "Convinience fee", debit: "Sundry Suspense_Merchant Acquiring", credit: "PL_Convinience fee" }
+      - { ttCode: TT40, module: Fee & Surcharge, category: "Surcharge", debit: "Sundry Suspense_Merchant Acquiring", credit: "PL_Surcharge" }
+      - { ttCode: TT41, module: Merchant Onboarding, category: "Application Submission - Processing Fee", debit: "Cash/Card/UPI/Merchant Account", credit: "P&L Processing Fee" }
+      - { ttCode: TT42, module: Merchant Onboarding, category: "Application Processing/Underwriting -Admission Fee", debit: "Cash/Card/UPI/Merchant Account", credit: "P&L Admission Fee" }
+      - { ttCode: TT43, module: Merchant Onboarding, category: "Installation of POS Terminal/Activation of Merchant -Membership", debit: "Cash/Card/UPI/Merchant Account", credit: "P&L Membership Fee" }
+      - { ttCode: TT44, module: Merchant Onboarding, category: "Installation of POS Terminal/ Activation of Merchant -POS Rental / IP Activation Fee", debit: "Merchant Account", credit: "P&L POS Rental / P&L IP Activation Fee" }
+      - { ttCode: TT45, module: Merchant Onboarding, category: "DSA Fee", debit: "P&L DSA Fee Paid", credit: "DSA Account" }
+      - { ttCode: TT46, module: Merchant Management(Fee Collection), category: "Statement", debit: "Merchant Account", credit: "P&L Statement Fee collected" }
+      - { ttCode: TT47, module: Merchant Management(Fee Collection), category: "Payment Advice", debit: "Merchant Account", credit: "P&L Payment Advice Fee collected" }
+      - { ttCode: TT48, module: Merchant Management(Fee Collection), category: "Supplies", debit: "Merchant Account", credit: "P&L Supplies Fee collected" }
+      - { ttCode: TT49, module: Merchant Management(Fee Collection), category: "Turnover", debit: "Merchant Account", credit: "P&L Turnover Fee collected" }
+      - { ttCode: TT50, module: Merchant Management(Fee Collection), category: "Miscellaneous", debit: "Merchant Account", credit: "P&L Miscellaneous Fee collected" }
+      - { ttCode: TT51, module: Merchant Management(Fee Collection), category: "Rental", debit: "Merchant Account", credit: "P&L Rental Fee collected" }
+      - { ttCode: TT52, module: Merchant Management(Fee Collection), category: "Service", debit: "Merchant Account", credit: "P&L Service Fee collected" }
+      - { ttCode: TT53, module: Merchant Management(Fee Collection), category: "De-installation charges", debit: "Merchant Account", credit: "P&L De-installation charges Fee collected" }
+      - { ttCode: TT54, module: Merchant Management(Fee Collection), category: "Duplicate Payment Advice", debit: "Merchant Account", credit: "P&L Duplicate Payment Advice Fee collected" }
+      - { ttCode: TT55, module: Merchant Management(Fee Collection), category: "Replacement", debit: "Merchant Account", credit: "P&L Replacement Fee collected" }
+      - { ttCode: TT56, module: Merchant Management(Fee Collection), category: "Duplicate Email statement", debit: "Merchant Account", credit: "P&L Duplicate Email statement Fee collected" }
+      - { ttCode: TT57, module: Merchant Management(Fee Collection), category: "Duplicate Statement", debit: "Merchant Account", credit: "P&L Duplicate Statement Fee collected" }
+      - { ttCode: TT82, module: Merchant Management(Fee Collection), category: "Instant Settlement Fee (paid with Payment batch)", debit: "Merchant Payable", credit: "MCA Instant Settlement Fee / Tax Collection",
+          flag: "Two credit lines in the table (fee and tax); TT82 is also used for a Net Banking row" }
+
+  - code: UPI
+    name: UPI
+    source: "UPI accounting entries table (TT codes), supplied 2026-12-29"
+    rules:
+      - { ttCode: TT67, module: UPI, category: "Approved Transaction_UPI", posted: ["Approved transactions_UPI"], debit: "Sundry_Suspense_Merchant_Acquiring_UPI", credit: "Sundry_Suspense_Merchant_Payable_UPI" }
+      - { ttCode: TT68, module: UPI, category: "Accounting Entries passed based on MPR file", debit: "Bank_Balance_UPI", credit: "Sundry_Suspense_Merchant_Acquiring_UPI" }
+      - { ttCode: TT69, module: UPI, category: "Payments release (TRP075)", debit: "Merchant_Payable_Account_UPI", credit: "Bank_Balance_UPI" }
+      - { ttCode: TT70, module: UPI, category: "Escrow MPR BDF", debit: "Sundry Suspense Merchant Payable UPI", credit: "Merchant_Payable_Account_UPI" }
+      - { ttCode: TT71, module: UPI, category: "Escrow Fee MPR BDF", group: TT70, debit: "", credit: "Platform_fee_UPI" }
+      - { ttCode: TT72, module: UPI, category: "Escrow Tax MPR BDF", group: TT70, debit: "", credit: "Tax_Collection_UPI" }
+      - { ttCode: TT73, module: UPI, category: "Partner Share Allocation", debit: "Partner_ Share_Expense_UPI", credit: "Partner_Commission_Payable_UPI" }
+      - { ttCode: TT104, module: UPI, category: "Partner Share Tax", group: TT73, debit: "Tax on Partner Share", credit: "" }
+
+  - code: NB
+    name: Net Banking
+    source: "Net Banking accounting entries table (TT codes), supplied 2026-12-29"
+    rules:
+      - { ttCode: TT74, module: Net Banking, category: "Approved UPI transaction NB", debit: "Sundry_Suspense_Merchant_Acquiring_NB", credit: "Sundry_Suspense_Merchant_Payable_NB" }
+      - { ttCode: TT75, module: Net Banking, category: "Approved UPI Release Transaction NB - MPR File", debit: "Bank_Balance_Escrow", credit: "Sundry_Suspense_Merchant_Acquiring_NB" }
+      - { ttCode: TT76, module: Net Banking, category: "Escrow MPR BDF NB", debit: "Sundry_Suspense_Merchant_Payable_NB", credit: "Merchant_Payable_Account_NB" }
+      - { ttCode: TT77, module: Net Banking, category: "Escrow Fee MPR BDF NB", group: TT76, debit: "", credit: "MDR_NB" }
+      - { ttCode: TT78, module: Net Banking, category: "Escrow Tax MPR BDF NB", group: TT76, debit: "", credit: "Tax_Collection_NB" }
+      - { ttCode: TT79, module: Net Banking, category: "Partner Share Allocation NB", debit: "Partner_Share_Expense_NB", credit: "Partner_Commission_Payable_NB" }
+      - { ttCode: "(no TT code)", module: Net Banking, category: "Partner Share Tax NB", group: TT79, debit: "Tax on Partner_Share_Expense_NB", credit: "",
+          flag: "No TT code in the supplied table" }
+      - { ttCode: TT80, module: Net Banking, category: "Debit Adjustment", debit: "Debit_Adjustments", credit: "Merchant_Payable_Account" }
+      - { ttCode: TT81, module: Net Banking, category: "Credit Adjustment", debit: "Credit_Adjustments", credit: "Merchant_Payable_Account" }
+      - { ttCode: TT82, module: Net Banking, category: "Credit Adjustment", group: TT82, debit: "", credit: "MCA_Instant settlement fee",
+          flag: "TT82 is also the SMART_PAY Instant Settlement Fee row" }
+      - { ttCode: TT83, module: Net Banking, category: "Instant Settlement Tax", group: TT83, debit: "", credit: "Tax_Collection" }
+
+  - code: DISPUTES
+    name: Disputes
+    source: "Disputes accounting entries table (TT codes), supplied 2026-12-29"
+    rules:
+      - { ttCode: TT84, module: Disputes, category: "YBLChargeback Deduction – TM", debit: "Merchant_Chargeback_Receivable", credit: "Sundry_Suspense_Merchant_Acquiring" }
+      - { ttCode: TT85, module: Disputes, category: "YBL MDR Charges – TM", group: TT84, debit: "MDR", credit: "" }
+      - { ttCode: TT86, module: Disputes, category: "YBL Tax Deduction – TM", debit: "Tax_Collection", credit: "Merchant_Payable_Account" }
+      - { ttCode: TT87, module: Disputes, category: "YBLChargeback Deduction – NTM", debit: "Merchant_Chargeback_Receivable", credit: "Sundry_Suspense_Merchant_Acquiring" }
+      - { ttCode: TT88, module: Disputes, category: "YBL MDR Charges – NTM", group: TT87, debit: "MDR", credit: "" }
+      - { ttCode: TT89, module: Disputes, category: "YBL Tax Deduction – NTM", debit: "Tax_Collection", credit: "Merchant_Payable_Account" }
+      - { ttCode: TT90, module: Disputes, category: "Chargeback Recovery – Merchant Credit TM", debit: "Current_Account", credit: "Merchant_Chargeback_Receivable" }
+      - { ttCode: TT91, module: Disputes, category: "Chargeback Recovery – Merchant Credit NTM", debit: "Current_Account", credit: "Merchant_Chargeback_Receivable" }
+      - { ttCode: TT92, module: Disputes, category: "Chargeback Adjustment – Settlement Deduction TM", debit: "Merchant_Payable_Account", credit: "Merchant_Chargeback_Receivable" }
+
+  - code: RR
+    name: Rolling Reserve
+    source: "Rolling Reserve accounting entries table (TT codes), supplied 2026-12-29"
+    rules:
+      - { ttCode: TT93, module: Rolling Reserve, category: "Merchant Rolling Reserve", posted: ["Merchant Roling Reserve"], debit: "Merchant_Payable_Account", credit: "Merchant_Rolling_Reserve" }
+      - { ttCode: TT94, module: Rolling Reserve, category: "Merchant Rolling Reserve Release", debit: "Merchant_Rolling_Reserve", credit: "Merchant_Payable_Account" }
+
+  - code: JV
+    name: Interchange JV
+    source: "Interchange_JV accounting entries table (TT codes), supplied 2026-12-29"
+    rules:
+      - { ttCode: TT95, module: Interchange_JV, category: "Interchange Fee_JV", group: TT95, debit: "P&L_Interchange Fee_JV", credit: "" }
+
 # Ledgers without a TT-code table: which entry descriptions post to them, per side.
-ledgers:
-  - name: "Sundry Suspense Merchant Acquiring"
-    source: "SMART_PAY card ledger as named by the user on 2026-12-04; matches the Accounting Entry screen of 2026-12-24"
-    debit: ["Approved Transaction"]
-    credit: ["Purchase/Sale Transactions - Outgoing", "Void"]
+# (The SMART_PAY "Sundry Suspense Merchant Acquiring" entry of 2026-12-04 is now covered by TT01 / TT02 / TT09 as
+#  "Sundry Suspense_Merchant Acquiring", the spelling of the 2026-12-29 table.)
+ledgers: []

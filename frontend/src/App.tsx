@@ -97,11 +97,10 @@ export default function App() {
               <small>Validation &amp; Reconciliation</small>
             </div>
           </div>
-          <NavLink to="/" end><i className="ni">◈</i>Dashboard</NavLink>
+          <NavLink to="/" end className={({ isActive }) => (isActive || location.pathname.startsWith('/dashboard/') ? 'active' : '')}><i className="ni">◈</i>Dashboard</NavLink>
           <div className="nav-group">C&amp;S</div>
           <NavLink to="/cands-transactions"><i className="ni">⇄</i>Transactions</NavLink>
           <NavLink to="/payments"><i className="ni">₹</i>Payments</NavLink>
-          <NavLink to="/lifecycle"><i className="ni">↻</i>Transaction Lifecycle</NavLink>
           <div className="nav-group">Files</div>
           <NavLink to="/scheme-files"><i className="ni">▤</i>Scheme Files</NavLink>
           <NavLink to="/payment-files"><i className="ni">▦</i>Payment Files</NavLink>
@@ -166,6 +165,8 @@ export default function App() {
             <Route path="/module/:name" element={<ModulePage />} />
             <Route path="/cands-transactions" element={<CandsTransactions />} />
             <Route path="/cands-transactions/view" element={<TransactionDetail />} />
+            <Route path="/:tab/transactions" element={<CandsTransactions />} />
+            <Route path="/:tab/transactions/view" element={<TransactionDetail />} />
             <Route path="/payments" element={<Payments />} />
             <Route path="/scheme-files" element={<SchemeFiles />} />
             <Route path="/upi-summary-bdf" element={<UpiBdf />} />

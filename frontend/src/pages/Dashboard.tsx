@@ -6,6 +6,7 @@ import { Bars, Card, ErrorBox, Kpi, KpiValue, Status, useApi } from '../componen
 import { fmtDateTime, fmtTime, groupDigits, humanize, istDate } from '../format';
 import { Dependency, ExecutionSummary, moduleLabel } from '../types';
 import SchemeProcessorSection from './SchemeProcessorView';
+import ProcessorPies from './ProcessorPies';
 import CandsDetails, { listUrl, RANGES, useCandsSummary } from './CandsLive';
 import CandsOverview from './CandsOverview';
 import ReconOverview from './ReconOverview';
@@ -148,6 +149,7 @@ export default function Dashboard() {
               </div>
             )}
             <ReconOverview data={cands.data} />
+            <ProcessorPies data={cands.data} />
             <CandsOverview data={cands.data} />
             <CandsDetails data={cands.data} />
           </div>

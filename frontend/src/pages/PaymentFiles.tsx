@@ -1,7 +1,9 @@
 import { Fragment, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { get, qs } from '../api';
+import { txnBase } from '../txnLinks';
 import { ErrorBox } from '../components';
+import { checkNotes, downloadCsv } from '../download';
 import { fmtTime, groupDigits, istDate } from '../format';
 
 type Check = { rule: string; ok: boolean; detail: string; info?: boolean };
@@ -37,7 +39,7 @@ const RULE: Record<string, string> = {
 const DAY_TONE: Record<string, string> = { GENERATED: 'good', MISSING: 'bad', PENDING: 'warn', NOT_NEEDED: 'muted' };
 const DAY_LABEL: Record<string, string> = { GENERATED: 'Generated', MISSING: 'Missing', PENDING: 'Pending', NOT_NEEDED: 'Bank holiday' };
 const minus30 = (day: string) => { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 30); return d.toISOString().slice(0, 10); };
-const txnUrl = (rrn: string, day: string) => `/cands-transactions?${new URLSearchParams({ from: minus30(day), to: day, rrn })}`;
+const txnUrl = (rrn: string, day: string) => `${txnBase()}?${new URLSearchParams({ from: minus30(day), to: day, rrn })}`;
 const dt = (iso?: string | null) => (iso ? `${ddmmyyyy(iso)} ${iso.slice(11, 16)}` : '–');
 
 /** C&S Transactions → Payment Files (read-only from the C&S API), matched to the C&S payouts. */
@@ -104,6 +106,9 @@ export default function PaymentFiles() {
             </select>
           </label>
           <button type="button" className="ae-btn" disabled={busy} onClick={() => load(true)}>{busy ? 'Reading…' : '⟳ Refresh'}</button>
+          <button type="button" className="ae-btn dl" disabled={!files.length} title="Download the files listed below (with the filters applied) as a CSV for Excel"
+            onClick={() => downloadCsv(`payment-files_${from}_${to}.csv`, ['Generated', 'File name', 'Kind', 'Merchant', 'Merchant name', 'Side', 'C&S transactions', 'Amount', 'C&S status', 'Check', 'Check details'],
+              files.map((f) => [fmtTime(f.generatedAt), f.fileName, KIND[f.kind] ?? f.kind, f.merchantNumber, f.merchantName, f.direction, f.txnCount, f.txnAmount, f.fileStatus, LABEL[f.status] ?? f.status, checkNotes(f.checks)]))}>⤓ Download</button>
         </div>
         <ErrorBox error={error || (data?.state === 'ERROR' ? data.error ?? 'C&S API error' : null)} />
         {data?.state === 'NOT_CONFIGURED' && <p className="muted">{data.message}</p>}

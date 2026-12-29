@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { get, qs } from '../api';
+import { txnBase } from '../txnLinks';
 import { ErrorBox } from '../components';
 import { fmtTime, groupDigits, istDate } from '../format';
 
@@ -65,7 +66,7 @@ export default function Payments() {
   }, [params.toString()]);
 
   const txnsUrl = (p: Payment) =>
-    `/cands-transactions?${new URLSearchParams({ from, to, merchantNumber: p.merchantNumber, paymentReleaseDate: p.paymentDate, dbOrcrToMerchant: p.direction })}`;
+    `${txnBase()}?${new URLSearchParams({ from, to, merchantNumber: p.merchantNumber, paymentReleaseDate: p.paymentDate, dbOrcrToMerchant: p.direction })}`;
   const total = data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / size));
 

@@ -103,6 +103,8 @@ public class AccountingLedgerService {
         TreeSet<String> lines = new TreeSet<>();
         long notInCands = 0;
         PostingRules.Tally tally = new PostingRules.Tally();
+        Map<String, Totals> noRule = new TreeMap<>();
+        TreeSet<String> searchedPlatforms = new TreeSet<>();   // C&S platform (processor) of the searched transaction   // posted descriptions that no TT-code table covers
         BigDecimal balance = BigDecimal.ZERO;
         for (AccountingLookup.Entry e : job.entries) {
             if (e.description() != null) descriptions.add(e.description());
@@ -111,10 +113,16 @@ public class AccountingLedgerService {
             JsonNode cs = csByRrn == null || e.rrn() == null ? null : csByRrn.get(e.rrn());
             String candsMark = csByRrn == null ? (csDown ? "UNKNOWN" : "CHECKING") : cs != null ? "IN" : "NOT_IN";
             if ("NOT_IN".equals(candsMark)) notInCands++;
-            PostingRules.Rule rule = postingRules.match(e.description());
+            PostingRules.Rule rule = postingRules.match(e.description(), e.side());
             String ruleCheck = PostingRules.check(rule, e.side());
-            if (rule != null) tally.add(rule, e.side(), amount(e.amount()));
-            if (!blank(tt) && !(rule != null && (tt.equalsIgnoreCase(rule.ttCode) || tt.equalsIgnoreCase(rule.platform))
+            // With a search (RRN / txn id), the TT-code tally covers only that transaction's entries.
+            boolean hit = needle.isEmpty() || contains(e.rrn(), needle) || contains(e.description(), needle)
+                    || cs != null && contains(CandsApiService.text(cs, "id"), needle);
+            if (hit && cs != null && !needle.isEmpty()) searchedPlatforms.add(CandsApiService.text(cs, "platformType"));
+            if (hit && rule != null) tally.add(rule, e.side(), amount(e.amount()));
+            else if (hit) noRule.computeIfAbsent(String.valueOf(e.description()), k -> new Totals())
+                    .add("DEBIT".equalsIgnoreCase(e.side()), "CREDIT".equalsIgnoreCase(e.side()), amount(e.amount()));
+            if (!blank(tt) && !(rule != null && (tt.equalsIgnoreCase(rule.platform + ":" + rule.ttCode) || tt.equalsIgnoreCase(rule.ttCode) || tt.equalsIgnoreCase(rule.platform))
                     || tt.equalsIgnoreCase(ruleCheck) || "NO_RULE".equalsIgnoreCase(tt) && rule == null)) continue;
             if (!blank(description) && !description.equals(e.description())) continue;
             if (!blank(side) && !side.equalsIgnoreCase(e.side())) continue;
@@ -144,6 +152,8 @@ public class AccountingLedgerService {
             m.put("cands", candsMark);
             if (rule != null) {
                 m.put("ttCode", rule.ttCode);
+                m.put("ruleId", rule.platform + ":" + rule.ttCode);
+                m.put("ruleSet", rule.platform);
                 m.put("expectedLedger", rule.ledgerFor(e.side()));
                 m.put("ruleCheck", ruleCheck);
             }
@@ -176,6 +186,15 @@ public class AccountingLedgerService {
         out.put("collections", collections);
         out.put("lines", lines);
         out.put("postingRules", tally.view(postingRules.platforms()));
+        List<Map<String, Object>> unmatched = new ArrayList<>();
+        noRule.forEach((k, t) -> {
+            Map<String, Object> v = t.view();
+            v.put("description", k);
+            unmatched.add(v);
+        });
+        out.put("withoutRule", unmatched);
+        out.put("rulesFor", needle.isEmpty() ? null : q.trim());
+        out.put("rulesForPlatforms", searchedPlatforms);
         return out;
     }
 

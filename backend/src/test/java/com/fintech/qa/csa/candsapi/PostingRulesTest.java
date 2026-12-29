@@ -14,7 +14,7 @@ class PostingRulesTest {
 
     @Test
     void loadsBothTablesAsSupplied() {
-        assertEquals(List.of("PC", "PU"), rules.platforms().stream().map(p -> p.code).toList());
+        assertEquals(List.of("PC", "PU", "SP", "UPI", "NB", "DISPUTES", "RR", "JV"), rules.platforms().stream().map(p -> p.code).toList());
         assertEquals(15, rules.platforms().get(0).rules.size());
         assertEquals(19, rules.platforms().get(1).rules.size());
         PostingRules.Rule pu1 = rules.match("PU Transaction Completed");
@@ -27,7 +27,7 @@ class PostingRulesTest {
     void matchesIgnoringDashStyleSpacesAndCase() {
         assertEquals("PC008", rules.match("PC Revenue — Platform Fee").ttCode);
         assertEquals("PC008", rules.match("pc revenue - platform  fee").ttCode);
-        assertNull(rules.match("Approved Transaction"));
+        assertNull(rules.match("BDF Revenue Recognition"));
     }
 
     @Test
@@ -66,9 +66,53 @@ class PostingRulesTest {
         assertTrue(rules.postsTo("Sundry Suspense Merchant Acquiring_PU", "PU Transaction Completed", "DEBIT"));
         assertTrue(rules.postsTo("Sundry Suspense Merchant Acquiring_PU", "PU Transaction Void", "CREDIT"));
         assertFalse(rules.postsTo("Sundry Suspense Merchant Acquiring_PU", "PU Transaction Completed", "CREDIT"));
-        assertTrue(rules.postsTo("Sundry Suspense Merchant Acquiring", "Approved Transaction", "DEBIT"));
-        assertTrue(rules.postsTo("Sundry Suspense Merchant Acquiring", "Purchase/Sale Transactions - Outgoing", "CREDIT"));
-        assertFalse(rules.postsTo("Sundry Suspense Merchant Acquiring", "Approved Transaction", "CREDIT"));
+        assertTrue(rules.postsTo("Sundry Suspense_Merchant Acquiring", "Approved Transaction", "DEBIT"));
+        assertTrue(rules.postsTo("Sundry Suspense_Merchant Acquiring", "Purchase/Sale Transactions - Outgoing", "CREDIT"));
+        assertTrue(rules.postsTo("Sundry Suspense_Merchant Acquiring", "Void", "CREDIT"));
+        assertFalse(rules.postsTo("Sundry Suspense_Merchant Acquiring", "Approved Transaction", "CREDIT"));
+        // "A / B" cells are two ledgers
+        assertTrue(rules.postsTo("Tax Collection", "Instant Settlement Fee (paid with Payment batch)", "CREDIT"));
+        assertTrue(rules.postsTo("MCA Instant Settlement Fee", "Instant Settlement Fee (paid with Payment batch)", "CREDIT"));
+    }
+
+    /** Descriptions exactly as UAT posted them on 2026-12-22..28 map to the TT codes of the 2026-12-29 tables. */
+    @Test
+    void smartPayTablesMatchPostedDescriptions() {
+        Map<String, String> posted = Map.ofEntries(
+                Map.entry("Approved Transaction", "TT01"), Map.entry("Void", "TT02"), Map.entry("Refund", "TT03"),
+                Map.entry("Hold Transcation Release", "TT05"), Map.entry("Hold Transcation Release_MDR", "TT65"),
+                Map.entry("Payment-Consolidated(T+N)", "TT06"), Map.entry("Payment-Consolidated-MDR", "TT58"),
+                Map.entry("Payment-Consolidated-TAX", "TT59"), Map.entry("Purchase/Sale Transactions - Outgoing", "TT09"),
+                Map.entry("Refund Transcation Processed - Outgoing", "TT10"),
+                Map.entry("Purchase/Sale Transcations Settled - Incoming", "TT16"),
+                Map.entry("Interchange fee against the purchase txn settled - Incoming", "TT19"),
+                Map.entry("Fee charged by network", "TT21"), Map.entry("Member Fund Disbursement - Incoming", "TT28"),
+                Map.entry("Approved transactions_UPI", "TT67"), Map.entry("Escrow MPR BDF", "TT70"),
+                Map.entry("Escrow Fee MPR BDF", "TT71"), Map.entry("Escrow Tax MPR BDF", "TT72"),
+                Map.entry("Merchant Roling Reserve", "TT93"), Map.entry("Interchange Fee_JV", "TT95"));
+        posted.forEach((d, tt) -> assertEquals(tt, rules.match(d).ttCode, d));
+        assertEquals("TT05", rules.match("Hold Transcation Release_MDR").group);
+        assertEquals("TT06", rules.match("Payment-Consolidated-TAX").group);
+        assertEquals("TT70", rules.match("Escrow Tax MPR BDF").group);
+    }
+
+    @Test
+    void sharedCategoryNamesPickTheRuleForTheSide() {
+        assertEquals("TT13", rules.match("Member Fund Collection - Outgoing").ttCode);
+        assertEquals("TT27", rules.match("Member Fund Collection - Incoming").ttCode);
+        assertEquals("TT11", rules.match("Credit Adjustment", "CREDIT").ttCode);
+        assertEquals("TT31", rules.match("Credit Adjustment", "DEBIT").ttCode);
+        assertEquals(4, rules.matches("Credit Adjustment").size());
+
+        PostingRules.Tally t = new PostingRules.Tally();
+        t.add(rules.match("Fee charged by network"), "DEBIT", new BigDecimal("99"));
+        assertEquals("POSTED", find(t, "TT21").get("status"));   // one-legged, nothing to balance against
+        t.add(rules.match("Payment-Consolidated(T+N)"), "DEBIT", new BigDecimal("1000"));
+        t.add(rules.match("Payment-Consolidated(T+N)"), "CREDIT", new BigDecimal("980"));
+        t.add(rules.match("Payment-Consolidated-MDR"), "CREDIT", new BigDecimal("17"));
+        t.add(rules.match("Payment-Consolidated-TAX"), "CREDIT", new BigDecimal("3"));
+        assertEquals("BALANCED", find(t, "TT06").get("status"));
+        assertEquals("BALANCED", find(t, "TT59").get("status"));
     }
 
     @SuppressWarnings("unchecked")

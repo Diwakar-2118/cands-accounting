@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { get, qs } from '../api';
+import { tabHome, txnBase } from '../txnLinks';
 import { Card, ErrorBox } from '../components';
 import { fmtTime, groupDigits, istDate } from '../format';
 import { AccountingBadge, AccountingEntries, type AccountingEntry } from './AccountingBadge';
@@ -144,7 +145,7 @@ export default function CandsTransactions() {
     <>
       <div className="topbar">
         <div>
-          <Link to="/" className="muted">← Dashboard</Link>
+          <Link to={tabHome().to} className="muted">← {tabHome().label}</Link>
           <h1>
             C&amp;S transactions{platform ? ` – ${platform}` : ''}{group ? ` – ${group}` : ''}{status ? ` – ${status}` : ''}{acc === 'NOT_IN' ? ' – not in accounting' : acc === 'IN' ? ' – in accounting' : ''}
             {data?.environment && <span className="env-chip" style={{ marginLeft: 8 }}>{data.environment}</span>}
@@ -346,7 +347,7 @@ function FilterDrawer({ values, platforms, statuses, schemes, platform, status, 
   );
 }
 
-export const txnUrl = (id: string, from: string, to: string) => `/cands-transactions/view?${new URLSearchParams({ id, from, to })}`;
+export const txnUrl = (id: string, from: string, to: string) => `${txnBase()}/view?${new URLSearchParams({ id, from, to })}`;
 
 function Cell({ col, t, onPick, from, to }: { col: string; t: Txn; onPick: (c: Record<string, string>) => void; from: string; to: string }) {
   const v = t[col];

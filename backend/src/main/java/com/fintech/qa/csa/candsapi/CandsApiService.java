@@ -600,8 +600,13 @@ public class CandsApiService {
 
     /** POST to a C&S API path with the UAM bearer, renewing the token once if it was refused. */
     JsonNode callCands(ApiSettings s, String path, Object body) throws Exception {
-        JsonNode j = post(s.candsUrl() + path, body, token(s, false));
-        if (j == null) j = post(s.candsUrl() + path, body, token(s, true));
+        return call(s, s.candsUrl(), path, body);
+    }
+
+    /** POST to another Toucan application (acquiring ops, switch) with the same UAM bearer. */
+    JsonNode call(ApiSettings s, String baseUrl, String path, Object body) throws Exception {
+        JsonNode j = post(baseUrl + path, body, token(s, false));
+        if (j == null) j = post(baseUrl + path, body, token(s, true));
         if (j == null) throw new IllegalStateException(path + " refused the UAM token (401/403)");
         return j;
     }

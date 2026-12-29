@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { get, qs } from '../api';
+import { txnBase } from '../txnLinks';
 import { ErrorBox } from '../components';
 import { groupDigits, istDate } from '../format';
 import { AccountingBadge, type AccountingEntry } from './AccountingBadge';
@@ -14,6 +15,76 @@ type Detail = {
   txn?: Txn;
   lifecycle?: Txn[];
 };
+
+type SideCheck = { check: string; cands: string; other: string; result: 'MATCH' | 'MISMATCH' | 'NOT_COMPARED'; note?: string };
+type Side = {
+  state: 'READY' | 'ERROR' | 'NOT_CONFIGURED' | 'NOT_APPLICABLE'; message?: string | null;
+  searched?: number; matches?: number; checks?: SideCheck[]; record?: Record<string, string | null> | null;
+};
+type Sources = { state: 'LOADING' | 'READY' | 'ERROR' | 'NOT_CONFIGURED'; found?: boolean; acq?: Side; switch?: Side };
+const SIDE_RESULT: Record<SideCheck['result'], [string, string]> = {
+  MATCH: ['good', '✓ Match'], MISMATCH: ['bad', '✕ Mismatch'], NOT_COMPARED: ['muted', '– Not compared'],
+};
+
+/** One source (acquiring or switch): its record found by RRN, compared field by field with the C&S record. */
+function SideCard({ title, side, loading }: { title: string; side?: Side; loading: boolean }) {
+  const checks = side?.checks ?? [];
+  const bad = checks.filter((c) => c.result === 'MISMATCH').length;
+  const head = loading || !side ? <span className="badge muted">Checking…</span>
+    : side.state === 'NOT_APPLICABLE' ? <span className="badge muted">Not applicable</span>
+    : side.state === 'NOT_CONFIGURED' ? <span className="badge warn">Not set up</span>
+    : side.state === 'ERROR' ? <span className="badge bad">Not available</span>
+    : !side.record ? <span className="badge bad">✕ Not found</span>
+    : bad ? <span className="badge bad">✕ {bad} mismatch{bad > 1 ? 'es' : ''}</span>
+    : <span className="badge good">✓ Matches C&amp;S</span>;
+  return (
+    <div className="td-acq">
+      <div className="td-acq-head"><span>{title}</span> {head}</div>
+      {side?.message && <p className="muted td-none">{side.message}</p>}
+      {side?.record && (
+        <>
+          <table className="td-acc-table">
+            <thead><tr><th>Check</th><th>C&amp;S</th><th>{title.split(' ')[0]}</th><th>Result</th></tr></thead>
+            <tbody>
+              {checks.map((c) => (
+                <tr key={c.check} className={c.result === 'MISMATCH' ? 'bad-row' : ''}>
+                  <td>{c.check}</td>
+                  <td className="mono">{c.check === 'Time' ? dt(c.cands) : c.cands || '—'}</td>
+                  <td className="mono">{c.check === 'Time' ? dt(c.other) : c.other || '—'}</td>
+                  <td><span className={`badge ${SIDE_RESULT[c.result][0]}`}>{SIDE_RESULT[c.result][1]}</span>{c.note && <small className="muted"> {c.note}</small>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <Pairs items={Object.entries(side.record).map(([k, v]) => [k, /T\d\d:/.test(v ?? '') ? dt(v ?? '') : v ?? ''] as [string, string])} />
+          {(side.matches ?? 0) > 1 && <p className="muted td-none">{side.matches} records carry this RRN; the newest is compared.</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Acquiring and switch validation of the transaction (switch: SMART_PAY only). */
+function SourceValidation({ from, to, id }: { from: string; to: string; id: string }) {
+  const [d, setD] = useState<Sources | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => {
+    const load = () => get<Sources>(`/api/cands-api/transaction/acq${qs({ from, to, id })}`)
+      .then((x) => { setD(x); if (x.state === 'LOADING') timer.current = setTimeout(load, 3000); })
+      .catch((e) => setErr((e as Error).message));
+    load();
+    return () => clearTimeout(timer.current);
+  }, [from, to, id]);
+  const loading = !d || d.state === 'LOADING';
+  return (
+    <div className="td-sources">
+      {err && <p className="muted td-none">{err}</p>}
+      <SideCard title="Acquiring (Acq) validation" side={d?.acq} loading={loading} />
+      <SideCard title="Switch validation" side={d?.switch} loading={loading} />
+    </div>
+  );
+}
 
 const dt = (v?: string) => {
   if (!v || v === '(missing)') return '';
@@ -71,7 +142,7 @@ export default function TransactionDetail() {
   return (
     <>
       <div className="td-top">
-        <button type="button" className="td-back" aria-label="Back" onClick={() => (history.length > 1 ? nav(-1) : nav('/cands-transactions'))}>←</button>
+        <button type="button" className="td-back" aria-label="Back" onClick={() => (history.length > 1 ? nav(-1) : nav(txnBase()))}>←</button>
         <h1>Transaction Details</h1>
         <span className="muted mono td-id">{id}</span>
       </div>
@@ -120,6 +191,7 @@ export default function TransactionDetail() {
                   )}
                   {t.rrn && <Link className="td-link" to={`/accounting-ledger?${new URLSearchParams({ from, to, q: t.rrn })}`}>Open in General Ledger ›</Link>}
                 </div>
+                <SourceValidation from={from} to={to} id={id} />
                 <button type="button" className="ae-btn td-next" onClick={() => setStep(2)}>Transaction Life Cycle ›</button>
               </div>
             )}

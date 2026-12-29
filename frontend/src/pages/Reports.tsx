@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { get, qs } from '../api';
 import { ErrorBox } from '../components';
+import { checkNotes, downloadCsv } from '../download';
 import { fmtTime, istDate } from '../format';
 
 type Check = { rule: string; ok: boolean; detail: string; info?: boolean };
@@ -73,6 +74,9 @@ export default function Reports() {
             </select>
           </label>
           <button type="button" className="ae-btn" disabled={busy} onClick={() => load(true)}>{busy ? 'Reading…' : '⟳ Refresh'}</button>
+          <button type="button" className="ae-btn dl" disabled={!files.length} title="Download the files listed below (with the filters applied) as a CSV for Excel"
+            onClick={() => downloadCsv(`reports_${from}_${to}.csv`, ['Generated', 'File name', 'Report', 'C&S status', 'Check', 'Check details'],
+              files.map((f) => [fmtTime(f.generatedAt), f.fileName, f.reportType, f.fileStatus, LABEL[f.status] ?? f.status, checkNotes(f.checks)]))}>⤓ Download</button>
         </div>
         <ErrorBox error={error || (data?.state === 'ERROR' ? data.error ?? 'C&S API error' : null)} />
         {data?.state === 'NOT_CONFIGURED' && <p className="muted">{data.message}</p>}

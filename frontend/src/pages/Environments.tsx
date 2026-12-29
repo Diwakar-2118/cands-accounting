@@ -26,6 +26,8 @@ type EnvDetail = {
   secretKeyConfigured: boolean;
   apiUamUrl?: string | null;
   apiCandsUrl?: string | null;
+  apiAcqUrl?: string | null;
+  apiSwitchUrl?: string | null;
   apiUsername?: string | null;
   apiPasswordSet: boolean;
   schemeGroups: SchemeGroup[];
@@ -45,7 +47,7 @@ type Probe = {
 const EMPTY_FORM = {
   name: '', uri: '', database: '', username: '', password: '', authSource: '',
   caFile: '', clientCertificateKeyFile: '', liveSync: false, liveSyncMinutes: 15, urls: [] as UrlEntry[],
-  apiUamUrl: '', apiCandsUrl: '', apiUsername: '', apiPassword: '', schemeGroups: [] as SchemeGroup[],
+  apiUamUrl: '', apiCandsUrl: '', apiAcqUrl: '', apiSwitchUrl: '', apiUsername: '', apiPassword: '', schemeGroups: [] as SchemeGroup[],
 };
 
 /** Configuration page: one card per environment (QA, UAT, …) – source DB, TLS files, application URLs, live sync. */
@@ -113,6 +115,8 @@ function EnvironmentForm({ code }: { code: string }) {
           urls: d.urls ?? [],
           apiUamUrl: d.apiUamUrl ?? '',
           apiCandsUrl: d.apiCandsUrl ?? '',
+          apiAcqUrl: d.apiAcqUrl ?? '',
+          apiSwitchUrl: d.apiSwitchUrl ?? '',
           apiUsername: d.apiUsername ?? '',
           schemeGroups: d.schemeGroups ?? [],
         });
@@ -209,6 +213,8 @@ function EnvironmentForm({ code }: { code: string }) {
       <div className="form-grid">
         <label>UAM URL<input value={form.apiUamUrl} onChange={set('apiUamUrl')} placeholder="https://ops-uam.…" /></label>
         <label>C&amp;S URL<input value={form.apiCandsUrl} onChange={set('apiCandsUrl')} placeholder="https://ops-cands.…" /></label>
+        <label>Acquiring (Ops) URL<input value={form.apiAcqUrl} onChange={set('apiAcqUrl')} placeholder="https://ops.…" /></label>
+        <label>Switch URL<input value={form.apiSwitchUrl} onChange={set('apiSwitchUrl')} placeholder="https://admin-swt.…" /></label>
         <label>UAM user<input value={form.apiUsername} onChange={set('apiUsername')} autoComplete="off" /></label>
         <label>UAM password<input type="password" value={form.apiPassword} onChange={set('apiPassword')} placeholder={data.apiPasswordSet ? '•••••• (saved)' : ''} autoComplete="new-password" /></label>
       </div>
